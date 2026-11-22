@@ -23,6 +23,8 @@ uniform float u_shadow_bias;
 uniform vec3 u_shadow_tint;
 uniform vec2 u_vision_center;
 uniform float u_vision_half_extent;
+uniform sampler2D u_environment_map;
+uniform vec2 u_environment_uv_scale;
 
 const float VISION_FADE_WIDTH = 16.0;
 const vec3 VISION_FADE_COLOR = vec3(0.0, 6.0 / 255.0, 0.0);
@@ -60,6 +62,17 @@ vec4 sample_pixelart(sampler2D tex, vec2 uv) {
 	return texture(tex, sample_texels / vec2(textureSize(tex, 0)));
 }
 
+vec3 illuminate(vec3 color) {
+	if (u_environment_uv_scale.x > 0.0) {
+		vec3 light = texture(u_environment_map, v_worldpos.xy * u_environment_uv_scale).rgb;
+		float ground_weight = 1.0 - 0.45 * smoothstep(0.0, 32.0, v_worldpos.z);
+		// Limit the contribution to the remaining headroom in each channel.
+		vec3 response = min(0.015 + 0.63 * color, 1.0 - color);
+		color += light * response * ground_weight;
+	}
+	return min(color, 1.0);
+}
+
 void main() {
 	vec4 color = sample_pixelart(u_tex, v_texcoord);
 	if (color.a < 0.2) {
@@ -84,7 +97,7 @@ void main() {
 	vec2 light_uv = light_ndc.xy * 0.5 + 0.5;
 
 	if (light_uv.x < 0.0 || light_uv.x > 1.0 || light_uv.y < 0.0 || light_uv.y > 1.0) {
-		color.rgb = mix(VISION_FADE_COLOR, color.rgb, edge_fade);
+		color.rgb = mix(VISION_FADE_COLOR, illuminate(color.rgb), edge_fade);
 		FragColor = color;
 		return;
 	}
@@ -105,7 +118,7 @@ void main() {
 	vec3 lit = color.rgb;
 	vec3 shaded = color.rgb * u_shadow_tint;
 	color.rgb = mix(shaded, lit, shadow);
-	color.rgb = mix(VISION_FADE_COLOR, color.rgb, edge_fade);
+	color.rgb = mix(VISION_FADE_COLOR, illuminate(color.rgb), edge_fade);
 
 	FragColor = color;
 }

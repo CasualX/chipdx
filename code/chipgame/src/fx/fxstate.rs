@@ -16,6 +16,7 @@ pub struct FxState {
 	pub dt: f64,
 	pub random: Random,
 	pub render: render::RenderState,
+	pub environment_lighting: Option<bool>,
 
 	pub game_objects: HashMap<chipcore::EntityHandle, render::ObjectHandle>,
 	pub hidden_objects: HashMap<chipcore::EntityHandle, render::ObjectHandle>,
@@ -237,12 +238,13 @@ impl FxState {
 				&chipcore::GameEvent::EntityStep { entity } => handlers::entity_step(self, entity),
 				&chipcore::GameEvent::EntityTurn { entity } => handlers::entity_face_dir(self, entity),
 				&chipcore::GameEvent::EntityHidden { entity, hidden } => handlers::entity_hidden(self, entity, hidden),
-				&chipcore::GameEvent::EntityTeleport { entity } => handlers::entity_teleport(self, entity),
+				&chipcore::GameEvent::EntityTeleport { entity, source, destination } => handlers::entity_teleport(self, entity, source, destination),
 				&chipcore::GameEvent::PlayerGameOver { entity, reason } => handlers::player_game_over(self, entity, reason),
 				&chipcore::GameEvent::PlayerActivity { entity } => handlers::player_activity(self, entity),
 				&chipcore::GameEvent::PlayerPush { entity } => handlers::player_push(self, entity),
 				&chipcore::GameEvent::PlayerBump { entity } => handlers::player_push(self, entity),
 				&chipcore::GameEvent::ItemsThief { player: _, boots } => handlers::items_thief(self, boots),
+				&chipcore::GameEvent::ItemPickup { entity, item } => handlers::item_pickup(self, entity, item),
 				&chipcore::GameEvent::LockOpened { pos, key } => handlers::lock_opened(self, pos, key),
 				&chipcore::GameEvent::FireHidden { pos, hidden } => handlers::fire_hidden(self, pos, hidden),
 				&chipcore::GameEvent::TerrainUpdated { pos, old, new } => handlers::terrain_updated(self, pos, old, new),
@@ -271,7 +273,8 @@ impl FxState {
 		let camera = self.camera.setup(resx.viewport.size());
 		self.draw_shadow_map(g, resx, &camera);
 		let vision_clip = self.camera.vision_clip();
-		self.render.draw(g, resx, &camera, time, vision_clip);
+		let environment_lighting = self.environment_lighting.unwrap_or(resx.environment_lighting_default);
+		self.render.draw(g, resx, &camera, time, vision_clip, environment_lighting);
 
 		if self.hud_enabled {
 			g.begin(&shade::BeginArgs::Immediate {

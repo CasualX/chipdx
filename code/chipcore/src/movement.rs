@@ -489,7 +489,7 @@ pub fn teleport(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity, 
 	let mut tele_src = ent.pos;
 	let old_pos = ent.pos;
 
-	let teleported = loop {
+	let destination = loop {
 		// Find the teleport connection from the current source
 		let dest = s.field.find_teleport_dest(tele_src);
 		// Skip over occupied teleporters (UNLESS it's the original teleporter)
@@ -498,7 +498,7 @@ pub fn teleport(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity, 
 			let new_pos = dest + step_dir.to_vec();
 			if try_move_into(s, phase, ent, step_dir, new_pos) {
 				// Fixes visual glitch: Don't emit EntityTeleport if they exit the same teleporter they entered
-				break old_pos != dest;
+				break (old_pos != dest && ent.pos == new_pos).then_some(dest);
 			}
 		}
 		// Reflect the entity back if they're softlocked
@@ -508,15 +508,15 @@ pub fn teleport(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity, 
 			if matches!(ent.kind, EntityKind::Player) && !try_move(s, phase, ent, step_dir.turn_around()) {
 				return false;
 			}
-			break false;
+			break None;
 		}
 		// Continue teleport chain from the current teleport tile
 		tele_src = dest;
 	};
 
 	// Teleport the entity if they actually moved
-	if teleported {
-		s.events.fire(GameEvent::EntityTeleport { entity: ent.handle });
+	if let Some(destination) = destination {
+		s.events.fire(GameEvent::EntityTeleport { entity: ent.handle, source: old_pos, destination });
 	}
 	// Play sound only for player to avoid cacophony
 	if matches!(ent.kind, EntityKind::Player) {

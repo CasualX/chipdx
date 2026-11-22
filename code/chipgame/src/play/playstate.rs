@@ -10,6 +10,7 @@ pub struct PlayState {
 	pub save_data: SaveData,
 	pub metrics: shade::DrawMetrics,
 	pub single_level_session: bool,
+	pub environment_lighting_default: Option<bool>,
 }
 
 impl cvar::IVisit for PlayState {
@@ -306,6 +307,7 @@ impl PlayState {
 					let menu = menu::OptionsMenu {
 						selected: 0,
 						options: self.save_data.options.clone(),
+						environment_lighting: self.save_data.options.environment_lighting.or(self.environment_lighting_default).unwrap_or(true),
 					};
 					self.menu.stack.push(menu::Menu::Options(menu));
 				}
@@ -355,6 +357,10 @@ impl PlayState {
 							fx.camera.set_zoom_mode(value, true, fx.time);
 						}
 					}
+				}
+				menu::MenuEvent::SetEnvironmentLighting { value } => {
+					self.save_data.options.environment_lighting = Some(value);
+					self.save_data.save(self.lvsets.current());
 				}
 				menu::MenuEvent::SetAssistMode { value } => {
 					if self.save_data.options.assist_mode != value {
@@ -448,6 +454,7 @@ impl PlayState {
 
 		if let Some(fx) = &mut self.fx {
 			fx.hud_enabled = self.menu.stack.is_empty();
+			fx.environment_lighting = self.save_data.options.environment_lighting;
 			fx.draw(g, resx, time);
 		}
 
@@ -463,7 +470,7 @@ impl PlayState {
 		self.menu.draw(g, resx, time);
 
 		if self.save_data.options.developer_mode {
-			menu::draw_metrics(g, resx, &self.metrics);
+			menu::draw_metrics(g, resx, &self.metrics, self.fx.as_ref().map(|fx| fx.dt));
 		}
 
 		if let Some(fx) = &self.fx {

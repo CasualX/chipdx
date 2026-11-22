@@ -118,7 +118,7 @@ fn trace_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<
 		let Some(entity) = game.ents.get(player) else { break; };
 		if entity.pos == route.end { continue; }
 		let teleported = events.iter().any(|event| matches!(event,
-			chipcore::GameEvent::EntityTeleport { entity } if *entity == player));
+			chipcore::GameEvent::EntityTeleport { entity, .. } if *entity == player));
 		if teleported {
 			// Teleporting also steps off the destination in the same tick.
 			let dest = entity.pos - entity.step_dir.ok_or("teleported player has no step direction")?.to_vec();

@@ -46,6 +46,9 @@ pub struct Uniform<'a> {
 	pub light_matrix: Mat4f,
 	pub shadow_bias: f32,
 	pub shadow_tint: Vec3f,
+
+	pub environment_map: &'a dyn shade::Texture2D,
+	pub environment_uv_scale: Vec2f,
 }
 
 impl Default for Uniform<'_> {
@@ -61,6 +64,9 @@ impl Default for Uniform<'_> {
 			light_matrix: Mat4::IDENTITY,
 			shadow_bias: 0.002,
 			shadow_tint: Vec3(0.75, 0.80, 0.90),
+
+			environment_map: &shade::DefaultTexture2D,
+			environment_uv_scale: Vec2::ZERO,
 		}
 	}
 }
@@ -76,6 +82,8 @@ impl shade::UniformVisitor for Uniform<'_> {
 		set.value("u_light_matrix", &self.light_matrix);
 		set.value("u_shadow_bias", &self.shadow_bias);
 		set.value("u_shadow_tint", &self.shadow_tint);
+		set.value("u_environment_map", self.environment_map);
+		set.value("u_environment_uv_scale", &self.environment_uv_scale);
 	}
 }
 

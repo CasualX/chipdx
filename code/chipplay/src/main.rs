@@ -206,6 +206,7 @@ fn main() {
 	// App state
 	let mut app: Option<Box<AppStuff>> = None;
 	let mut state = Box::new(chipgame::play::PlayState::default());
+	state.environment_lighting_default = Some(config.environment_lighting);
 	state.lvsets.load();
 
 	let mut key_input = chipcore::Input::default();

@@ -32,6 +32,7 @@ pub enum MenuEvent {
 	SetDeveloperMode { value: bool },
 	SetPerspective { value: bool },
 	SetZoomMode { value: chipty::ZoomMode },
+	SetEnvironmentLighting { value: bool },
 	SetAssistMode { value: bool },
 	SetStepMode { value: bool },
 	SetAutoSaveReplay { value: bool },

@@ -52,7 +52,7 @@ pub enum GameEvent {
 	EntityRemoved { entity: EntityHandle, kind: EntityKind },
 	EntityStep { entity: EntityHandle },
 	EntityTurn { entity: EntityHandle },
-	EntityTeleport { entity: EntityHandle },
+	EntityTeleport { entity: EntityHandle, source: Vec2i, destination: Vec2i },
 	EntityHidden { entity: EntityHandle, hidden: bool },
 	EntityTrapped { entity: EntityHandle },
 	PlayerGameOver { entity: EntityHandle, reason: GameOverReason },

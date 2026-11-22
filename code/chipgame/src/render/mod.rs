@@ -7,8 +7,10 @@ use crate::fx::Resources;
 
 mod animation;
 mod effect;
+mod lighting;
 mod object;
 mod objectmap;
+mod particles;
 mod render;
 mod renderstate;
 

@@ -39,6 +39,7 @@ pub struct RenderState {
 	pub tiles: TileGfxFn,
 	pub shadow_map: Option<Box<dyn shade::Texture2D>>,
 	pub light_matrix: Mat4f,
+	environment: lighting::LightMap,
 }
 
 impl Default for RenderState {
@@ -50,6 +51,7 @@ impl Default for RenderState {
 			tiles: crate::play::tile_gfx,
 			shadow_map: None,
 			light_matrix: Mat4f::default(),
+			environment: lighting::LightMap::default(),
 		}
 	}
 }
@@ -63,6 +65,7 @@ impl Clone for RenderState {
 			tiles: self.tiles,
 			shadow_map: None,
 			light_matrix: self.light_matrix,
+			environment: lighting::LightMap::default(),
 		}
 	}
 }
@@ -78,12 +81,14 @@ impl RenderState {
 		self.field.height = 0;
 		self.field.terrain.clear();
 		self.effects.clear();
+		self.environment = lighting::LightMap::default();
 	}
 	pub fn update(&mut self, ctx: &UpdateCtx) {
 		self.objects.retain(|_, obj| obj.update(ctx));
-		self.effects.retain(|efx| ctx.time < efx.start + 1.0);
+		self.effects.retain(|efx| ctx.time < efx.start + efx.duration());
 	}
-	pub fn draw(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>) {
+	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>, environment_lighting: bool) {
+		self.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_lighting);
 		g.begin(&shade::BeginArgs::Immediate {
 			viewport: resx.viewport,
 			color: &[resx.backcolor()],
@@ -110,26 +115,38 @@ impl RenderState {
 				cv.uniform.vision_center = center;
 				cv.uniform.vision_half_extent = half_extent;
 			}
+			if let Some((texture, uv_scale)) = self.environment.sample() {
+				cv.uniform.environment_map = texture;
+				cv.uniform.environment_uv_scale = uv_scale;
+			}
 		}
 		render::field(&mut cv, camera, self, resx, time);
 		cv.draw(g);
 	}
 	pub fn draw_effects(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>) {
-		let mut cv = shade::im::DrawBuilder::<Vertex, Uniform>::new();
-		cv.depth_test = Some(shade::Compare::Always);
-		// cv.cull_mode = Some(shade::CullMode::CW);
+		// Each particle effect uses at most 14 quads. Leave room for atlas effects in the 16-bit batch.
+		for effects in self.effects.chunks(1000) {
+			let mut cv = shade::im::DrawBuilder::<Vertex, Uniform>::new();
+			cv.shader = Some(resx.shader.as_ref());
+			cv.uniform.transform = camera.view_proj;
+			if let Some((center, half_extent)) = vision_clip {
+				cv.uniform.vision_center = center;
+				cv.uniform.vision_half_extent = half_extent;
+			}
+			cv.blend_mode = shade::BlendMode::Alpha;
+			cv.depth_test = Some(shade::Compare::LessEqual);
+			cv.uniform.texture = resx.white_texture.as_ref();
+			for efx in effects {
+				efx.draw_particles(&mut cv, time);
+			}
 
-		cv.shader = Some(resx.shader.as_ref());
-		cv.uniform.transform = camera.view_proj;
-		cv.uniform.texture = resx.effects.as_ref();
-		if let Some((center, half_extent)) = vision_clip {
-			cv.uniform.vision_center = center;
-			cv.uniform.vision_half_extent = half_extent;
+			cv.blend_mode = shade::BlendMode::Solid;
+			cv.depth_test = Some(shade::Compare::Always);
+			cv.uniform.texture = resx.effects.as_ref();
+			for efx in effects {
+				efx.draw(&mut cv, time);
+			}
+			cv.draw(g);
 		}
-
-		for efx in &self.effects {
-			efx.draw(&mut cv, time);
-		}
-		cv.draw(g);
 	}
 }

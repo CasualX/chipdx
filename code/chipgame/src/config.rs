@@ -56,6 +56,7 @@ pub struct Config {
 	pub multisampling: u8,
 	pub render_scale: f32,
 	pub post_process: PostProcess,
+	pub environment_lighting: bool,
 	pub sound_fx: HashMap<chipty::SoundFx, String>,
 	pub music: HashMap<chipty::MusicId, String>,
 	pub shaders: HashMap<String, ShaderConfig>,
@@ -82,6 +83,7 @@ impl Config {
 		let mut multisampling = 0;
 		let mut render_scale = 1.0f32;
 		let mut post_process = PostProcess::None;
+		let mut environment_lighting = true;
 		let mut sound_fx: HashMap<chipty::SoundFx, String> = HashMap::new();
 		let mut music: HashMap<chipty::MusicId, String> = HashMap::new();
 		let mut shaders: HashMap<String, ShaderConfig> = HashMap::new();
@@ -115,6 +117,7 @@ impl Config {
 								_ => PostProcess::None,
 							};
 						}
+						"EnvironmentLighting" => { if let Ok(v) = value.parse::<bool>() { environment_lighting = v; } }
 						_ => {}
 					},
 					Section::SoundFx => {
@@ -201,6 +204,7 @@ impl Config {
 			vsync,
 			max_fps,
 			post_process,
+			environment_lighting,
 			sound_fx,
 			music,
 			shaders,

@@ -109,9 +109,11 @@ impl<'a> PlayMetrics<'a> {
 	}
 }
 
-pub fn draw_metrics(g: &mut dyn shade::IGraphics, resx: &Resources, metrics: &shade::DrawMetrics) {
+pub fn draw_metrics(g: &mut dyn shade::IGraphics, resx: &Resources, metrics: &shade::DrawMetrics, frame_interval: Option<f64>) {
+	let frame = frame_interval.map_or_else(String::new, |dt| format!("Frame interval: \x1b[color=#0f8]{:.2}\x1b[color=#fff] ms\n", dt * 1000.0));
 	let text = fmtools::format!(
-		"Draw duration: \x1b[color=#0f8]"{metrics.draw_duration.as_secs_f64() * 1000.0:.2}"\x1b[color=#fff] ms\n"
+		{frame}
+		"CPU draw time: \x1b[color=#0f8]"{metrics.draw_duration.as_secs_f64() * 1000.0:.2}"\x1b[color=#fff] ms\n"
 		"Draw calls: \x1b[color=#0f8]"{metrics.draw_call_count}"\x1b[color=#fff]\n"
 		"Vertex count: \x1b[color=#0f8]"{metrics.vertex_count}"\x1b[color=#fff]\n"
 		"Bytes uploaded: \x1b[color=#0f8]"{metrics.bytes_uploaded as f64 / 1024.0:.2}"\x1b[color=#fff] KiB\n"

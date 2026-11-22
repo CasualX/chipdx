@@ -4,10 +4,11 @@ use super::*;
 pub struct OptionsMenu {
 	pub selected: u8,
 	pub options: chipty::OptionsDto,
+	pub environment_lighting: bool,
 }
 
 impl OptionsMenu {
-	const ITEMS_COUNT: u8 = 10;
+	const ITEMS_COUNT: u8 = 11;
 	pub fn think(&mut self, input: &Input, events: &mut Vec<MenuEvent>) {
 		if input.up.is_pressed() {
 			if self.selected > 0 {
@@ -43,22 +44,26 @@ impl OptionsMenu {
 					MenuEvent::SetZoomMode { value: self.options.zoom_mode }
 				}
 				4 => {
+					self.environment_lighting = !self.environment_lighting;
+					MenuEvent::SetEnvironmentLighting { value: self.environment_lighting }
+				}
+				5 => {
 					self.options.assist_mode = !self.options.assist_mode;
 					MenuEvent::SetAssistMode { value: self.options.assist_mode }
 				}
-				5 => {
+				6 => {
 					self.options.step_mode = !self.options.step_mode;
 					MenuEvent::SetStepMode { value: self.options.step_mode }
 				}
-				6 => {
+				7 => {
 					self.options.auto_save_replay = !self.options.auto_save_replay;
 					MenuEvent::SetAutoSaveReplay { value: self.options.auto_save_replay }
 				}
-				7 => {
+				8 => {
 					self.options.speedrun_mode = !self.options.speedrun_mode;
 					MenuEvent::SetSpeedrunMode { value: self.options.speedrun_mode }
 				}
-				8 => {
+				9 => {
 					self.options.developer_mode = !self.options.developer_mode;
 					MenuEvent::SetDeveloperMode { value: self.options.developer_mode }
 				}
@@ -93,6 +98,7 @@ impl OptionsMenu {
 			&fmtools::fmt!("Sound effects: "{get_flag(self.options.sound_effects)}),
 			&fmtools::fmt!("Perspective: "{get_flag(self.options.perspective)}),
 			&fmtools::fmt!("Camera zoom: "{get_zoom(self.options.zoom_mode)}),
+			&fmtools::fmt!("Environment lighting: "{get_flag(self.environment_lighting)}),
 			&fmtools::fmt!("Assist mode: "{get_flag(self.options.assist_mode)}),
 			&fmtools::fmt!("Step mode: "{get_flag(self.options.step_mode)}),
 			&fmtools::fmt!("Auto save replays: "{get_flag(self.options.auto_save_replay)}),

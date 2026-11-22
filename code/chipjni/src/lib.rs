@@ -283,6 +283,7 @@ impl Instance {
 		resx.backbuffer_viewport.maxs = cvmath::Vec2i(self.width.max(1), self.height.max(1));
 
 		let mut play = chipgame::play::PlayState::default();
+		play.environment_lighting_default = Some(self.config.environment_lighting);
 		load_curated_levelsets(&mut play);
 		play.launch(&mut graphics);
 

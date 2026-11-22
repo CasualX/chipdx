@@ -165,9 +165,20 @@ pub fn entity_step(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 	}
 }
 
-pub fn entity_teleport(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
+pub fn entity_teleport(fx: &mut FxState, ehandle: chipcore::EntityHandle, source: Vec2i, destination: Vec2i) {
+	let Some(&handle) = fx.game_objects.get(&ehandle) else { return };
+	let Some(obj) = fx.render.objects.get(handle) else { return };
+	let source_visible = obj.data.depth_test && obj.data.alpha > 0.0;
+	let destination_visible = fx.game.ents.get(ehandle).map_or(source_visible, |ent| ent.flags & chipcore::EF_HIDDEN == 0);
+
 	// Step out of the teleport
 	entity_step(fx, ehandle);
+	if source_visible {
+		effect(fx, source, render::EffectType::TeleportEntry);
+	}
+	if destination_visible {
+		effect(fx, destination, render::EffectType::TeleportExit);
+	}
 }
 
 pub fn entity_face_dir(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
@@ -853,4 +864,13 @@ pub fn effect(fx: &mut FxState, pos: Vec2i, ty: render::EffectType) {
 	let pos = Vec3::new(pos.x as f32 * 32.0 + 16.0, pos.y as f32 * 32.0 + 16.0, 10.0);
 	let start = fx.time;
 	fx.render.effects.push(render::Effect { ty, pos, start });
+}
+
+pub fn item_pickup(fx: &mut FxState, entity: chipcore::EntityHandle, item: chipcore::ItemPickup) {
+	// The pickup event precedes removal of its render object.
+	// Use its tile even when the simulation has already removed the entity.
+	let Some(&handle) = fx.game_objects.get(&entity) else { return };
+	let Some(obj) = fx.render.objects.get(handle) else { return };
+	let pos = obj.data.pos.xy() + Vec2f(16.0, 16.0);
+	fx.render.effects.push(render::Effect { ty: render::EffectType::Pickup(item), pos: pos.vec3(20.0), start: fx.time });
 }

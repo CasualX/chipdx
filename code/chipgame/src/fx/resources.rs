@@ -51,11 +51,14 @@ pub struct PostProcessEffect {
 
 pub struct Resources {
 	pub effects: Box<dyn shade::Texture2D>,
+	pub white_texture: Box<dyn shade::Texture2D>,
 	pub sprites_texture: Box<dyn shade::Texture2D>,
 	pub sprites_atlas: shade::atlas::Atlas<chipty::SpriteId>,
 
 	pub shader: Box<dyn shade::ShaderProgram>,
 	pub shader_shadowmap: Box<dyn shade::ShaderProgram>,
+	pub shader_environment: Box<dyn shade::ShaderProgram>,
+	pub environment_lighting_default: bool,
 	pub shader2d_pixelart: Box<dyn shade::ShaderProgram>,
 	pub backbuffer_viewport: Bounds2i,
 
@@ -136,14 +139,18 @@ impl Resources {
 
 		let sprite_atlas = fs.read_to_string("spritesheet.json").expect("Failed to read sprite atlas metadata");
 		let sprites_atlas = serde_json::from_str(&sprite_atlas).expect("Failed to parse sprite atlas metadata");
+		let white_texture = g.texture2d(&shade::DefaultTexture2D::INFO, &[255; 4]);
 
 		Resources {
 			effects: textures.remove("Effects").expect("Effects texture is not configured"),
+			white_texture,
 			sprites_texture: textures.remove("SpriteSheet").expect("SpriteSheet texture is not configured"),
 			sprites_atlas,
 
 			shader: shaders.remove("PixelArt").expect("PixelArt shader is not configured"),
 			shader_shadowmap: shaders.remove("PixelArtShadowMap").expect("PixelArtShadowMap shader is not configured"),
+			shader_environment: compile_static_shader(g, "lighting.glsl", include_str!("../render/lighting.glsl")),
+			environment_lighting_default: config.environment_lighting,
 			shader2d_pixelart: compile_static_shader(g, "pixelart.glsl", shade::shaders::PIXELART),
 			backbuffer_viewport: Bounds2i::ZERO,
 
