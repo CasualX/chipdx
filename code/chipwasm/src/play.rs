@@ -70,6 +70,8 @@ pub extern "C" fn createPlayInstance() -> *mut PlayInstance {
 pub extern "C" fn launchPlayInstance(instance: *mut PlayInstance) {
 	let instance = unsafe { &mut *instance };
 	instance.play.launch(&mut instance.graphics);
+	// The menu has copied the cursor position. No save is active until confirmation.
+	instance.play.lvsets.selected = -1;
 }
 
 fn load_custom_level(mut level: chipty::LevelDto, replay_index: Option<usize>) -> Box<PlayInstance> {
@@ -135,7 +137,7 @@ pub extern "C" fn createCustomPlayLevel(level_ptr: *const u8, level_len: usize, 
 
 #[allow(non_snake_case)]
 #[no_mangle]
-pub extern "C" fn loadPlayLevelSet(instance: *mut PlayInstance, data_ptr: *const u8, data_len: usize, name_ptr: *const u8, name_len: usize) -> i32 {
+pub extern "C" fn loadPlayLevelSet(instance: *mut PlayInstance, data_ptr: *const u8, data_len: usize, name_ptr: *const u8, name_len: usize, select: bool) -> i32 {
 	if data_ptr.is_null() || name_ptr.is_null() {
 		api::result_error("Missing levelset file data or filename");
 		return -1;
@@ -161,6 +163,9 @@ pub extern "C" fn loadPlayLevelSet(instance: *mut PlayInstance, data_ptr: *const
 		if collection.iter().any(|set| set.name == levelset.name) {
 			api::result_error("A levelset with this filename is already loaded");
 			return -1;
+		}
+		if select {
+			instance.play.lvsets.selected = collection.len() as i32;
 		}
 		collection.push(levelset);
 	}

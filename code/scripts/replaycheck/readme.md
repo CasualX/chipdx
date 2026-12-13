@@ -1,6 +1,15 @@
 # replaycheck
 
-Run solution recordings against a levelset explicitly:
+Run solution recordings against a local levelset from the ChipDX repository root.
+For example, to install Pocket Wonders for local play and testing, clone it once
+into the ignored directory below.
+
+```sh
+git clone https://github.com/CasualX/pocket-wonders.git levelsets/pocket-wonders
+```
+
+Update it independently with `git -C levelsets/pocket-wonders pull --ff-only`.
+To test the current checkout, run
 
 ```sh
 cargo run -p replaycheck -- levelsets/pocket-wonders levelsets/pocket-wonders/replays

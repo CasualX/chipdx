@@ -693,13 +693,13 @@ window.chipGame = function chipGame() {
 			}
 		},
 
-		loadPlayLevelSet(instance, filename, bytes) {
+		loadPlayLevelSet(instance, filename, bytes, select = false) {
 			const data = this.allocWasmBytes(bytes);
 			let name;
 			try {
 				name = this.allocWasmBytes(new TextEncoder().encode(filename));
 				this.lastWasmError = null;
-				const result = this.wasmExports.loadPlayLevelSet(instance, data.ptr, data.len, name.ptr, name.len);
+				const result = this.wasmExports.loadPlayLevelSet(instance, data.ptr, data.len, name.ptr, name.len, select);
 				if (result !== 0) {
 					throw this.lastWasmError ?? new Error("The levelset file could not be loaded");
 				}
@@ -776,6 +776,8 @@ window.chipGame = function chipGame() {
 
 		preparePlayInstance() {
 			this.refreshCustomLevelSets();
+			const hash = window.location.hash.startsWith("#?") ? window.location.hash.slice(2) : "";
+			const selected = new URLSearchParams(hash).get("levelset");
 			const exports = this.wasmExports;
 			const gamePtr = exports.createPlayInstance();
 			if (!gamePtr) throw new Error("Could not create the game instance");
@@ -786,7 +788,7 @@ window.chipGame = function chipGame() {
 						const binary = atob(set.data);
 						const bytes = new Uint8Array(binary.length);
 						for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-						this.loadPlayLevelSet(gamePtr, set.name, bytes);
+						this.loadPlayLevelSet(gamePtr, set.name, bytes, set.name === selected);
 					}
 					catch (err) {
 						throw new Error(`Could not load ${set.name} — ${err.message}`);
