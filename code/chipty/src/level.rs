@@ -19,14 +19,51 @@ pub struct FieldDto {
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct CameraFocusTrigger {
-	/// When the Player entity is at this position, the camera will focus on the target entity.
-	pub player_pos: Vec2i,
+	/// Use `[x, y]` for one tile or `[x, y, width, height]` for a rectangle measured in tiles from its top-left corner.
+	#[serde(with = "camera_area")]
+	pub player_pos: Recti,
 	/// Index of the target entity.
 	pub entity_index: usize,
 	/// Kind of the target entity.
 	///
 	/// When the target entity is not of this kind, the camera will not focus on it.
 	pub entity_kind: EntityKind,
+}
+
+impl CameraFocusTrigger {
+	/// Tile counts exclude the right and bottom edges, unlike Rect::contains.
+	pub fn contains(&self, pos: Vec2i) -> bool {
+		let area = self.player_pos;
+		(area.x..area.x.wrapping_add(area.width)).contains(&pos.x) &&
+		(area.y..area.y.wrapping_add(area.height)).contains(&pos.y)
+	}
+}
+
+mod camera_area {
+	use cvmath::Recti;
+	use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Recti, D::Error> {
+		let values = Vec::<i32>::deserialize(deserializer)?;
+		let area = match *values {
+			[x, y] => Recti::new(x, y, 1, 1),
+			[x, y, width, height] => Recti::new(x, y, width, height),
+			_ => return Err(D::Error::custom("expected player_pos [x, y] or [x, y, width, height]")),
+		};
+		if area.width <= 0 || area.height <= 0 {
+			return Err(D::Error::custom("player_pos dimensions must be positive"));
+		}
+		Ok(area)
+	}
+
+	pub fn serialize<S: Serializer>(area: &Recti, serializer: S) -> Result<S::Ok, S::Error> {
+		if area.width == 1 && area.height == 1 {
+			[area.x, area.y].serialize(serializer)
+		}
+		else {
+			[area.x, area.y, area.width, area.height].serialize(serializer)
+		}
+	}
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]

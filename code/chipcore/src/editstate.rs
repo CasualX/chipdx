@@ -194,10 +194,13 @@ impl EditState {
 			Self::is_pos_inside_dims(conn.src, new_width, new_height) &&
 			Self::is_pos_inside_dims(conn.dest, new_width, new_height));
 
-		for trigger in &mut self.camera_triggers {
-			trigger.player_pos += offset;
-		}
-		self.camera_triggers.retain(|trigger| Self::is_pos_inside_dims(trigger.player_pos, new_width, new_height));
+		self.camera_triggers.retain_mut(|trigger| {
+			let Some(clipped) = Recti(0, 0, new_width, new_height).intersect(trigger.player_pos + offset) else {
+				return false;
+			};
+			trigger.player_pos = clipped;
+			clipped.width > 0 && clipped.height > 0
+		});
 
 		true
 	}

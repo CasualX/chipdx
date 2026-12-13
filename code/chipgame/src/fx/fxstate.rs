@@ -302,7 +302,7 @@ impl FxState {
 		};
 
 		let ehandle = self.game.field.camera_triggers.iter().find_map(|camera_trigger| {
-			if camera_trigger.player_pos != player.pos {
+			if !camera_trigger.contains(player.pos) {
 				return None;
 			}
 

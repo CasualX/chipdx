@@ -1,4 +1,4 @@
-use cvmath::Vec2i;
+use cvmath::{Recti, Vec2i};
 
 fn base_level() -> chipty::LevelDto {
 	chipty::LevelDto {
@@ -20,7 +20,7 @@ fn base_level() -> chipty::LevelDto {
 		],
 		connections: vec![chipty::FieldConn { src: Vec2i::new(1, 0), dest: Vec2i::new(2, 2) }],
 		camera_triggers: vec![chipty::CameraFocusTrigger {
-			player_pos: Vec2i::new(0, 1),
+			player_pos: Recti::new(0, 1, 1, 1),
 			entity_index: 1,
 			entity_kind: chipty::EntityKind::Tank,
 		}],
@@ -131,7 +131,25 @@ fn resize_preserves_shifted_contents_and_rejects_invalid_sizes() {
 	assert_eq!(state.get_terrain(Vec2i::new(1, 1)), chipty::Terrain::Fire);
 	assert_eq!(state.entity(player).unwrap().pos, Vec2i::new(1, 1));
 	assert_eq!(state.connections[0], chipty::FieldConn { src: Vec2i::new(2, 1), dest: Vec2i::new(3, 3) });
+	assert_eq!(state.camera_triggers[0].player_pos, Recti::new(1, 2, 1, 1));
 	assert!(!state.resize(-2, 0, 0, 0, chipty::Terrain::Blank));
+}
+
+#[test]
+fn resize_clips_camera_areas_and_removes_empty_ones() {
+	let mut state = chipcore::EditState::from_level_dto(&base_level());
+	let mut blanket = state.camera_triggers[0];
+	blanket.player_pos = Recti::new(0, 0, 3, 3);
+	state.camera_triggers.push(blanket);
+
+	// Crop the left and top, removing the original single-tile trigger.
+	assert!(state.resize(-1, -1, 2, 2, chipty::Terrain::Floor));
+	assert_eq!(state.camera_triggers.len(), 1);
+	assert_eq!(state.camera_triggers[0].player_pos, Recti::new(0, 0, 2, 2));
+
+	// Translate the surviving rectangle and crop its right and bottom.
+	assert!(state.resize(2, 2, -3, -3, chipty::Terrain::Floor));
+	assert_eq!(state.to_level_dto().camera_triggers[0].player_pos, Recti::new(2, 2, 1, 1));
 }
 
 #[test]
