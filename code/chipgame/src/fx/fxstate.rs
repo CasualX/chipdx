@@ -26,6 +26,7 @@ pub struct FxState {
 	pub mirage_walls: HashMap<Vec2i, render::ObjectHandle>,
 	pub fake_blue_walls: HashMap<Vec2i, render::ObjectHandle>,
 	pub water_hazards: HashMap<Vec2i, render::ObjectHandle>,
+	pub lily_pads: HashMap<Vec2i, render::ObjectHandle>,
 	pub traps: HashMap<Vec2i, BearTrapState>,
 
 	pub level_number: i32,
@@ -97,6 +98,7 @@ impl FxState {
 					chipty::Terrain::HiddenWall => handlers::create_wall_mirage(&mut fx, pos),
 					chipty::Terrain::InvisibleWall => handlers::create_wall_mirage(&mut fx, pos),
 					chipty::Terrain::WaterHazard => handlers::create_water_hazard(&mut fx, pos),
+					chipty::Terrain::LilyPad => handlers::create_lily_pad(&mut fx, pos),
 					chipty::Terrain::FakeBlueWall => handlers::create_fake_blue_wall(&mut fx, pos),
 					chipty::Terrain::BearTrap => handlers::create_bear_trap(&mut fx, pos),
 					_ => {}

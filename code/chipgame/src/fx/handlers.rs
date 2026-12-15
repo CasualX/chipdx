@@ -163,6 +163,10 @@ pub fn entity_step(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 			follow.move_spd = ent.step_spd as f32 / chipcore::FPS as f32;
 		}
 	}
+
+	if ent.kind != chipty::EntityKind::Glider && fx.game.field.get_terrain(ent.pos) == chipty::Terrain::LilyPad {
+		dip_lily_pad(fx, ent.pos);
+	}
 }
 
 pub fn entity_teleport(fx: &mut FxState, ehandle: chipcore::EntityHandle, source: Vec2i, destination: Vec2i) {
@@ -279,6 +283,16 @@ pub fn entity_hidden(fx: &mut FxState, ehandle: chipcore::EntityHandle, hidden: 
 
 pub fn terrain_updated(fx: &mut FxState, pos: Vec2i, old: chipty::Terrain, new: chipty::Terrain) {
 	fx.render.field.set_terrain(pos, new);
+	match old {
+		chipty::Terrain::Fire => handlers::remove_fire(fx, pos),
+		chipty::Terrain::LilyPad => handlers::remove_lily_pad(fx, pos),
+		_ => {}
+	}
+	match new {
+		chipty::Terrain::Fire => handlers::create_fire(fx, pos),
+		chipty::Terrain::LilyPad => handlers::create_lily_pad(fx, pos),
+		_ => {}
+	}
 	match (old, new) {
 		(chipty::Terrain::ToggleFloor, chipty::Terrain::ToggleWall) => handlers::toggle_wall(fx, pos),
 		(chipty::Terrain::ToggleWall, chipty::Terrain::ToggleFloor) => handlers::toggle_wall(fx, pos),
@@ -286,8 +300,6 @@ pub fn terrain_updated(fx: &mut FxState, pos: Vec2i, old: chipty::Terrain, new: 
 		(chipty::Terrain::ToggleWall, _) => handlers::remove_toggle_wall(fx, pos),
 		(_, chipty::Terrain::ToggleFloor) => handlers::create_toggle_wall(fx, pos, false),
 		(_, chipty::Terrain::ToggleWall) => handlers::create_toggle_wall(fx, pos, true),
-		(chipty::Terrain::Fire, _) => handlers::remove_fire(fx, pos),
-		(_, chipty::Terrain::Fire) => handlers::create_fire(fx, pos),
 		(chipty::Terrain::RecessedWall, chipty::Terrain::Wall) => handlers::recessed_wall_raised(fx, pos),
 
 		(chipty::Terrain::InvisibleWall, chipty::Terrain::HiddenWall) => {},
@@ -766,6 +778,64 @@ pub fn remove_wall_mirage(fx: &mut FxState, pos: Vec2<i32>) {
 	let Some(obj_handle) = fx.mirage_walls.remove(&pos) else { return };
 
 	fx.render.objects.remove(obj_handle);
+}
+
+pub fn create_lily_pad(fx: &mut FxState, pos: Vec2i) {
+	let bob = render::Bob {
+		origin: Vec3(pos.x as f32 * 32.0, pos.y as f32 * 32.0 - 1.0, 2.6),
+		// Keep the rise visible in the top-down view too.
+		amplitude: Vec3(0.0, -0.65, 0.65),
+		angular_speed: 2.4,
+		phase: fx.random.uniform(0.0..std::f64::consts::TAU),
+	};
+	let obj = render::Object {
+		data: render::ObjectData {
+			pos: bob.position(fx.time),
+			sprite: chipty::SpriteId::LilyPadA,
+			frame: 0,
+			model: chipty::ModelId::Floor,
+			alpha: 1.0,
+			greyscale: false,
+			depth_test: true,
+		},
+		anim: render::Animation {
+			anims: vec![render::AnimState::Bob(bob)],
+			unalive_after_anim: false,
+		},
+	};
+	let handle = fx.render.objects.alloc();
+	fx.render.objects.insert(handle, obj);
+	fx.lily_pads.insert(pos, handle);
+	fx.render.field.set_terrain(pos, chipty::Terrain::Water);
+}
+
+fn dip_lily_pad(fx: &mut FxState, pos: Vec2i) {
+	let Some(&handle) = fx.lily_pads.get(&pos) else { return };
+	let Some(obj) = fx.render.objects.get_mut(handle) else { return };
+
+	// Whichever way the occupant steps off, the pad will sink.
+	obj.anim.anims.clear();
+	obj.anim.anims.push(render::AnimState::MoveStep(render::MoveStep {
+		start_pos: obj.data.pos,
+		end_pos: Vec3(pos.x as f32 * 32.0, pos.y as f32 * 32.0 + 0.4, 1.2),
+		move_time: fx.time,
+		duration: 0.16,
+		jump_height: 0.0,
+		sprite_after: None,
+	}));
+}
+
+fn remove_lily_pad(fx: &mut FxState, pos: Vec2i) {
+	let Some(handle) = fx.lily_pads.remove(&pos) else { return };
+	let Some(obj) = fx.render.objects.get_mut(handle) else { return };
+
+	obj.anim.anims.clear();
+	obj.anim.anims.push(render::AnimState::AnimSeq(render::SpriteAnimSeq {
+		start_time: fx.time,
+		frame_count: 5,
+		frame_rate: 16.0,
+	}));
+	obj.anim.unalive_after_anim = true;
 }
 
 pub fn create_water_hazard(fx: &mut FxState, pos: Vec2<i32>) {

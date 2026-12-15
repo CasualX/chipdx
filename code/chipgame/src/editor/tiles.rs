@@ -1,5 +1,14 @@
 use super::*;
 
+/// The palette and placement cursor draw a single frame without terrain overlays.
+pub fn selector_gfx(terrain: Terrain) -> render::TileGfx {
+	match terrain {
+		Terrain::Fire => render::TileGfx { sprite: chipty::SpriteId::Fire, model: chipty::ModelId::Floor },
+		Terrain::LilyPad => render::TileGfx { sprite: chipty::SpriteId::LilyPad, model: chipty::ModelId::Floor },
+		_ => tile_gfx(terrain),
+	}
+}
+
 pub fn tile_gfx(terrain: chipty::Terrain) -> render::TileGfx {
 	use chipty::{ModelId, SpriteId, Terrain};
 
@@ -15,7 +24,7 @@ pub fn tile_gfx(terrain: chipty::Terrain) -> render::TileGfx {
 		Terrain::Hint => (SpriteId::Hint, ModelId::Floor),
 		Terrain::Exit => (SpriteId::ExitA, ModelId::EndPortal),
 		Terrain::FakeExit => (SpriteId::ExitA, ModelId::EndPortal),
-		Terrain::Water => (SpriteId::WaterA, ModelId::Floor),
+		Terrain::Water | Terrain::LilyPad => (SpriteId::WaterA, ModelId::Floor),
 		Terrain::WaterHazard => (SpriteId::WaterHazard, ModelId::Floor),
 		Terrain::Fire => (SpriteId::Floor, ModelId::Floor),
 		Terrain::Dirt => (SpriteId::Dirt, ModelId::Floor),

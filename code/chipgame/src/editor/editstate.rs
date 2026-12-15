@@ -178,7 +178,7 @@ impl EditorEditState {
 				for x in 0..2 {
 					let terrain = TERRAIN_SAMPLES[y as usize][x as usize];
 					let pos = Vec3::new((x - 3) as f32 * 32.0, y as f32 * 32.0, 0.0);
-					render::draw_tile(&mut cv, resx, terrain, pos, self.fx.tiles);
+					render::draw_tile(&mut cv, resx, terrain, pos, tiles::selector_gfx);
 				}
 			}
 
@@ -190,13 +190,13 @@ impl EditorEditState {
 
 			match &self.tool {
 				Some(ToolState::Terrain(state)) => {
-					render::draw_tile(&mut cv, resx, state.selected_terrain, p, self.fx.tiles);
+					render::draw_tile(&mut cv, resx, state.selected_terrain, p, tiles::selector_gfx);
 				}
 				Some(ToolState::IcePath(_state)) => {
-					render::draw_tile(&mut cv, resx, Terrain::Ice, p, self.fx.tiles);
+					render::draw_tile(&mut cv, resx, Terrain::Ice, p, tiles::selector_gfx);
 				}
 				Some(ToolState::ForcePath(_state)) => {
-					render::draw_tile(&mut cv, resx, Terrain::ForceRandom, p, self.fx.tiles);
+					render::draw_tile(&mut cv, resx, Terrain::ForceRandom, p, tiles::selector_gfx);
 				}
 				_ => (),
 			}

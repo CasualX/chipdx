@@ -45,7 +45,7 @@ static TERRAIN_SAMPLES: [[Terrain; 2]; 27] = [
 	[Terrain::ThinWallNW, Terrain::ThinWallNE],
 	[Terrain::ThinWallSW, Terrain::ThinWallSE],
 	[Terrain::ThinWallH, Terrain::ThinWallV],
-	[Terrain::Ice, Terrain::Ice],
+	[Terrain::Ice, Terrain::LilyPad],
 	[Terrain::IceNW, Terrain::IceNE],
 	[Terrain::IceSW, Terrain::IceSE],
 	[Terrain::ToggleFloor, Terrain::ToggleWall],

@@ -15,7 +15,7 @@ pub fn tile_gfx(terrain: chipty::Terrain) -> render::TileGfx {
 		Terrain::Hint => (SpriteId::Hint, ModelId::Floor),
 		Terrain::Exit => (SpriteId::ExitA, ModelId::EndPortal),
 		Terrain::FakeExit => (SpriteId::ExitA, ModelId::EndPortal),
-		Terrain::Water => (SpriteId::WaterA, ModelId::Floor),
+		Terrain::Water | Terrain::LilyPad => (SpriteId::WaterA, ModelId::Floor),
 		Terrain::WaterHazard => (SpriteId::WaterHazard, ModelId::Floor),
 		Terrain::Fire => (SpriteId::Floor, ModelId::Floor),
 		Terrain::Dirt => (SpriteId::Dirt, ModelId::Floor),

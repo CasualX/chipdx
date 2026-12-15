@@ -61,6 +61,7 @@ pub enum Terrain {
 	Teleport,
 	BearTrap,
 	RecessedWall,
+	LilyPad,
 }
 
 impl str::FromStr for Terrain {
@@ -80,6 +81,7 @@ impl str::FromStr for Terrain {
 			"Exit" => Ok(Terrain::Exit),
 			"FakeExit" => Ok(Terrain::FakeExit),
 			"Water" => Ok(Terrain::Water),
+			"LilyPad" => Ok(Terrain::LilyPad),
 			"WaterHazard" => Ok(Terrain::WaterHazard),
 			"Fire" => Ok(Terrain::Fire),
 			"Dirt" => Ok(Terrain::Dirt),

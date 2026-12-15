@@ -196,6 +196,7 @@ impl FxEditState {
 				let pos = Vec2(x, y);
 				let world_pos = Vec3::new(x as f32 * 32.0, y as f32 * 32.0, 0.0);
 				match self.edit.get_terrain(pos) {
+					chipty::Terrain::LilyPad => render::draw(cv, Some(camera), resx, world_pos, chipty::SpriteId::LilyPadA, chipty::ModelId::Floor, 0, 1.0),
 					chipty::Terrain::Fire => render::draw(cv, Some(camera), resx, world_pos - Vec3(0.0, 2.0, 0.0), chipty::SpriteId::FireA, chipty::ModelId::Sprite, anim_loop_frame(self.time, 8.0), 1.0),
 					chipty::Terrain::WaterHazard => render::draw(cv, Some(camera), resx, world_pos, chipty::SpriteId::WaterHazard, chipty::ModelId::Sprite, 0, 1.0),
 					_ => {}
@@ -261,6 +262,7 @@ fn terrain_frame(time: f64, terrain: chipty::Terrain) -> u16 {
 	match terrain {
 		chipty::Terrain::Exit |
 		chipty::Terrain::Water |
+		chipty::Terrain::LilyPad |
 		chipty::Terrain::Fire |
 		chipty::Terrain::ToggleFloor |
 		chipty::Terrain::ToggleWall |

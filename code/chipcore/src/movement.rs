@@ -337,6 +337,15 @@ fn try_move_into(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity,
 	ent.flags |= EF_NEW_POS;
 	ent.flags &= !(EF_RELEASED | EF_TRAPPED);
 
+	// Only a committed step breaks a pad. Heavy movers expose the water
+	// on entry so their normal water interactions run in the terrain phase.
+	if from_terrain == Terrain::LilyPad && mover_kind != EntityKind::Glider {
+		s.set_terrain(old_pos, Terrain::Water);
+	}
+	if to_terrain == Terrain::LilyPad && matches!(mover_kind, EntityKind::Block | EntityKind::IceBlock | EntityKind::Tank) {
+		s.set_terrain(new_pos, Terrain::Water);
+	}
+
 	if matches!(mover_kind, EntityKind::Block | EntityKind::IceBlock) {
 		update_hidden_fire(s, new_pos, true);
 		update_hidden_fire(s, old_pos, false);
@@ -545,6 +554,7 @@ fn terrain_solid_flags(terrain: Terrain, flags: &SolidFlags) -> u8 {
 		Terrain::Exit => if flags.exit { SOLID_WALL } else { 0 },
 		Terrain::FakeExit => if flags.exit { SOLID_WALL } else { 0 },
 		Terrain::Water => if flags.water { SOLID_WALL } else { 0 },
+		Terrain::LilyPad => 0,
 		Terrain::WaterHazard => SOLID_WALL,
 		Terrain::Fire => if flags.fire { SOLID_WALL } else { 0 },
 		Terrain::Dirt => if flags.dirt { SOLID_WALL } else { 0 },

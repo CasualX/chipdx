@@ -319,6 +319,7 @@ fn terrain_sprite(terrain: chipty::Terrain) -> chipty::SpriteId {
 		chipty::Terrain::Exit => chipty::SpriteId::ExitA,
 		chipty::Terrain::FakeExit => chipty::SpriteId::ExitA,
 		chipty::Terrain::Water => chipty::SpriteId::WaterA,
+		chipty::Terrain::LilyPad => chipty::SpriteId::LilyPad,
 		chipty::Terrain::WaterHazard => chipty::SpriteId::WaterHazard,
 		chipty::Terrain::Fire => chipty::SpriteId::Floor,
 		chipty::Terrain::Dirt => chipty::SpriteId::Dirt,

@@ -12,6 +12,8 @@ pub enum SpriteId {
 	ExitA,
 	Hint,
 	WaterA,
+	LilyPad,
+	LilyPadA,
 	WaterHazard,
 	DirtBlock,
 	IceBlock,

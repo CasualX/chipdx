@@ -94,6 +94,27 @@ impl MoveZ {
 	}
 }
 
+/// Continuous sinusoidal motion around a fixed position.
+#[derive(Clone, Debug)]
+pub struct Bob {
+	pub origin: Vec3f,
+	pub amplitude: Vec3f,
+	/// Radians per second.
+	pub angular_speed: f64,
+	pub phase: f64,
+}
+
+impl Bob {
+	pub fn position(&self, time: f64) -> Vec3f {
+		self.origin + self.amplitude * (time * self.angular_speed + self.phase).sin() as f32
+	}
+
+	pub fn animate(&self, obj: &mut ObjectData, ctx: &UpdateCtx) -> bool {
+		obj.pos = self.position(ctx.time);
+		true
+	}
+}
+
 /// Infinite sprite animation loop.
 #[derive(Clone, Debug)]
 pub struct SpriteAnimLoop {
@@ -136,6 +157,7 @@ pub enum AnimState {
 	MoveStep(MoveStep),
 	MoveVel(MoveVel),
 	MoveZ(MoveZ),
+	Bob(Bob),
 	FadeOut(FadeOut),
 	FadeTo(FadeTo),
 	AnimLoop(SpriteAnimLoop),
@@ -148,6 +170,7 @@ impl AnimState {
 			AnimState::MoveStep(step) => step.animate(obj, ctx),
 			AnimState::MoveVel(vel) => vel.animate(obj, ctx),
 			AnimState::MoveZ(mz) => mz.animate(obj, ctx),
+			AnimState::Bob(bob) => bob.animate(obj, ctx),
 			AnimState::FadeOut(fade) => fade.animate(obj, ctx),
 			AnimState::FadeTo(fade) => fade.animate(obj, ctx),
 			AnimState::AnimSeq(anim) => anim.animate(obj, ctx),
