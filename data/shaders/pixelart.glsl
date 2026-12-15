@@ -47,6 +47,7 @@ void main() {
 #endif
 
 #ifdef FRAGMENT_SHADER
+uniform int u_water_surface;
 out vec4 FragColor;
 
 vec4 sample_pixelart(sampler2D tex, vec2 uv) {
@@ -88,6 +89,12 @@ void main() {
 	float edge_fade = edge_fade_axis.x * edge_fade_axis.y;
 
 	color = clamp(v_color * color, 0.0, 1.0);
+	if (u_water_surface != 0) {
+		// The water palette has white crests, cyan water and blue troughs.
+		color.a *= 0.21 + 0.30 * color.r + 0.14 * (1.0 - color.g);
+		// Hide the background where the submerged floor crosses the vision limit.
+		color.a = mix(1.0, color.a, edge_fade);
+	}
 
 	float grey = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
 	color.rgb = mix(color.rgb, vec3(grey), u_greyscale);

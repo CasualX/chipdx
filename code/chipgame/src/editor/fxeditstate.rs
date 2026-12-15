@@ -155,7 +155,8 @@ impl FxEditState {
 		cv.uniform.texture = resx.sprites_texture.as_ref();
 		cv.uniform.shadow_tint = Vec3::dup(1.0);
 
-		self.draw_tiles(&mut cv, resx, camera);
+		render::draw_terrain(g, &mut cv, camera, resx, Vec2(self.edit.width, self.edit.height),
+			|pos| self.edit.get_terrain(pos), |terrain| ((self.tiles)(terrain), terrain_frame(self.time, terrain)), false);
 		self.draw_terrain_overlays(&mut cv, resx, camera);
 		cv.draw(g);
 
@@ -176,19 +177,6 @@ impl FxEditState {
 		cv.draw(g);
 	}
 
-	fn draw_tiles(&self, cv: &mut shade::im::DrawBuilder<render::Vertex, render::Uniform>, resx: &fx::Resources, camera: &shade::d3::Camera) {
-		cv.blend_mode = shade::BlendMode::Solid;
-		for y in 0..self.edit.height {
-			for x in 0..self.edit.width {
-				let pos = Vec2(x, y);
-				let terrain = self.edit.get_terrain(pos);
-				let tile = (self.tiles)(terrain);
-				let frame = terrain_frame(self.time, terrain);
-				render::draw(cv, Some(camera), resx, pos.map(|c| c as f32 * 32.0).vec3(0.0), tile.sprite, tile.model, frame, 1.0);
-			}
-		}
-	}
-
 	fn draw_terrain_overlays(&self, cv: &mut shade::im::DrawBuilder<render::Vertex, render::Uniform>, resx: &fx::Resources, camera: &shade::d3::Camera) {
 		cv.blend_mode = shade::BlendMode::Alpha;
 		for y in 0..self.edit.height {
@@ -198,7 +186,7 @@ impl FxEditState {
 				match self.edit.get_terrain(pos) {
 					chipty::Terrain::LilyPad => render::draw(cv, Some(camera), resx, world_pos, chipty::SpriteId::LilyPadA, chipty::ModelId::Floor, 0, 1.0),
 					chipty::Terrain::Fire => render::draw(cv, Some(camera), resx, world_pos - Vec3(0.0, 2.0, 0.0), chipty::SpriteId::FireA, chipty::ModelId::Sprite, anim_loop_frame(self.time, 8.0), 1.0),
-					chipty::Terrain::WaterHazard => render::draw(cv, Some(camera), resx, world_pos, chipty::SpriteId::WaterHazard, chipty::ModelId::Sprite, 0, 1.0),
+					chipty::Terrain::WaterHazard => render::draw(cv, Some(camera), resx, world_pos, chipty::SpriteId::WaterSplash, chipty::ModelId::Sprite, 0, 1.0),
 					_ => {}
 				}
 			}

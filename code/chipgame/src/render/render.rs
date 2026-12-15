@@ -1,4 +1,5 @@
 use super::*;
+use chipty::{SpriteId, Terrain};
 
 // Vertex definition
 
@@ -39,6 +40,7 @@ pub struct Uniform<'a> {
 	pub transform: Mat4f,
 	pub texture: &'a dyn shade::Texture2D,
 	pub greyscale: f32,
+	pub water_surface: bool,
 	pub vision_center: Vec2f,
 	pub vision_half_extent: f32,
 
@@ -57,6 +59,7 @@ impl Default for Uniform<'_> {
 			transform: Mat4::IDENTITY,
 			texture: &shade::DefaultTexture2D,
 			greyscale: 0.0,
+			water_surface: false,
 			vision_center: Vec2::ZERO,
 			vision_half_extent: 1.0e9,
 
@@ -76,6 +79,7 @@ impl shade::UniformVisitor for Uniform<'_> {
 		set.value("u_transform", &self.transform);
 		set.value("u_tex", self.texture);
 		set.value("u_greyscale", &self.greyscale);
+		set.value("u_water_surface", &(self.water_surface as i32));
 		set.value("u_vision_center", &self.vision_center);
 		set.value("u_vision_half_extent", &self.vision_half_extent);
 		set.value("u_shadow_map", self.shadow_map);
@@ -150,7 +154,7 @@ impl ModelData {
 	};
 }
 
-fn draw_floor(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, pos: Vec3<f32>, z1: f32, z2: f32, alpha: f32) {
+fn draw_floor(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, pos: Vec3<f32>, z1: f32, z2: f32, color: [u8; 4]) {
 	let mut p = cv.begin(shade::PrimType::Triangles, 4, 2);
 
 	p.add_indices_quad();
@@ -159,8 +163,6 @@ fn draw_floor(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, 
 	let y = pos.y - spr.origin.y;
 	let z1 = z1 + pos.z;
 	let z2 = z2 + pos.z;
-
-	let color = [255, 255, 255, (alpha * 255.0) as u8];
 
 	p.add_vertex(Vertex {
 		pos: Vec3(x, y, z2),
@@ -367,17 +369,18 @@ pub fn draw(
 
 	let spr = sprite_uv(&resx.sprites_atlas, sprite, frame);
 	let face_dir = sprite.face_dir();
+	let color = [255, 255, 255, (alpha * 255.0) as u8];
 
 	match model {
 		chipty::ModelId::Empty => (),
-		chipty::ModelId::Floor => draw_floor(cv, &spr, pos, 0.0, 0.0, alpha),
+		chipty::ModelId::Floor => draw_floor(cv, &spr, pos, 0.0, 0.0, color),
 		chipty::ModelId::Wall => draw_wall(cv, &spr, pos, 0.0, alpha),
 		chipty::ModelId::ToggleWall => draw_wall(cv, &spr, pos, 2.0, alpha),
-		chipty::ModelId::Sprite => draw_floor(cv, &spr, pos, 0.0, 20.0, alpha),
+		chipty::ModelId::Sprite => draw_floor(cv, &spr, pos, 0.0, 20.0, color),
 		chipty::ModelId::EndPortal => draw_portal(cv, &spr, pos),
-		chipty::ModelId::FlatSprite => draw_floor(cv, &spr, pos, 3.0, 12.0, alpha),
-		chipty::ModelId::ReallyFlatSprite => draw_floor(cv, &spr, pos, 6.0, 10.0, alpha),
-		chipty::ModelId::FloorSprite => draw_floor(cv, &spr, pos, 1.0, 1.0, alpha),
+		chipty::ModelId::FlatSprite => draw_floor(cv, &spr, pos, 3.0, 12.0, color),
+		chipty::ModelId::ReallyFlatSprite => draw_floor(cv, &spr, pos, 6.0, 10.0, color),
+		chipty::ModelId::FloorSprite => draw_floor(cv, &spr, pos, 1.0, 1.0, color),
 		chipty::ModelId::Tank => draw_tank(cv, &spr, pos, face_dir, alpha),
 		chipty::ModelId::Glider => unimplemented!(),//draw_glider(cv, &spr, pos, face_dir, alpha),
 	}
@@ -388,23 +391,119 @@ pub fn draw_tile(cv: &mut shade::im::DrawBuilder::<render::Vertex, render::Unifo
 	draw(cv, None, resx, pos, tile.sprite, tile.model, 0, 1.0);
 }
 
-pub fn field(cv: &mut shade::im::DrawBuilder::<render::Vertex, render::Uniform>, camera: &shade::d3::Camera, fx: &RenderState, resx: &Resources, time: f64) {
-	// Render the level geometry
+pub(crate) fn draw_terrain(
+	g: &mut dyn shade::IGraphics,
+	cv: &mut shade::im::DrawBuilder<Vertex, Uniform>,
+	camera: &shade::d3::Camera,
+	resx: &Resources,
+	size: Vec2i,
+	terrain_at: impl Fn(Vec2i) -> Terrain,
+	tile_at: impl Fn(Terrain) -> (TileGfx, u16),
+	shadow: bool,
+) {
+	let mut surfaces = Vec::new();
+	let mut basin_sprites = None;
+	let mut vertices = 0;
 	cv.blend_mode = shade::BlendMode::Solid;
-	let frame = (time * 8.0) as i32 as u16;
-	let field = &fx.field;
-	for y in 0..field.height {
-		for x in 0..field.width {
-			let tile = field.get_terrain(Vec2(x, y));
-			let tile = (fx.tiles)(tile);
-			if tile.sprite == chipty::SpriteId::Blank || tile.model == chipty::ModelId::Empty {
-				continue;
+	for y in 0..size.y {
+		for x in 0..size.x {
+			let pos = Vec2(x, y);
+			let terrain = terrain_at(pos);
+			let origin = (pos.cast::<f32>() * T_S).vec3(0.0);
+			if is_water(terrain) {
+				// Neither the surface nor the submerged geometry needs to cast a shadow.
+				let bounds = Bounds3(origin - Vec3f::Z * WATER_DEPTH, origin + Vec3(T_S, T_S, 0.0));
+				if shadow || !camera.is_visible(&bounds, None) {
+					continue;
+				}
+
+				let (floor, wall) = basin_sprites.get_or_insert_with(|| (
+					sprite_uv(&resx.sprites_atlas, SpriteId::Floor, 0),
+					sprite_uv(&resx.sprites_atlas, SpriteId::Wall, 0),
+				));
+				draw_floor(cv, floor, origin, -WATER_DEPTH, -WATER_DEPTH, [40, 194, 255, 255]);
+				vertices += 4;
+				for dir in bank_directions(pos, &terrain_at) {
+					draw_bank(cv, wall, origin, dir.cast());
+					vertices += 6;
+				}
+				surfaces.push(origin);
 			}
-			let (sprite, model) = (tile.sprite, tile.model);
-			draw(cv, Some(camera), resx, Vec2(x, y).map(|c| c as f32 * 32.0).vec3(0.0), sprite, model, frame, 1.0);
+			else {
+				let (tile, frame) = tile_at(terrain);
+				if tile.model == chipty::ModelId::Empty || !camera.is_visible(&Bounds3(origin, origin + Vec3f::dup(T_S)), None) {
+					continue;
+				}
+				draw(cv, None, resx, origin, tile.sprite, tile.model, frame, 1.0);
+				vertices += 8; // Upper bound for a regular tile.
+			}
+			flush_if_needed(g, cv, &mut vertices);
 		}
 	}
 
+	// All opaque geometry must be in place before blending the animated surface.
+	if !surfaces.is_empty() {
+		let (tile, frame) = tile_at(Terrain::Water);
+		let surface = sprite_uv(&resx.sprites_atlas, tile.sprite, frame);
+		cv.blend_mode = shade::BlendMode::Alpha;
+		cv.uniform.water_surface = true;
+		for origin in surfaces {
+			draw_floor(cv, &surface, origin, 0.0, 0.0, [255; 4]);
+			vertices += 4;
+			flush_if_needed(g, cv, &mut vertices);
+		}
+		cv.uniform.water_surface = false;
+	}
+}
+
+// DrawBuilder uses 16-bit indices. Leave room for overlays and objects in the last batch.
+fn flush_if_needed(g: &mut dyn shade::IGraphics, cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, vertices: &mut usize) {
+	if *vertices < 32768 {
+		return;
+	}
+	cv.draw(g);
+	let state = (cv.shader, cv.uniform.clone(), cv.depth_test, cv.cull_mode, cv.blend_mode);
+	cv.clear();
+	(cv.shader, cv.uniform, cv.depth_test, cv.cull_mode, cv.blend_mode) = state;
+	*vertices = 0;
+}
+
+const WATER_DEPTH: f32 = 18.0;
+
+fn is_water(terrain: Terrain) -> bool {
+	matches!(terrain, Terrain::Water | Terrain::LilyPad | Terrain::WaterHazard)
+}
+
+fn bank_directions(pos: Vec2i, terrain_at: impl Fn(Vec2i) -> Terrain) -> impl Iterator<Item = Vec2i> {
+	[-Vec2i::X, Vec2i::Y, Vec2i::X, -Vec2i::Y].into_iter()
+		.filter(move |&dir| !is_water(terrain_at(pos + dir)))
+}
+
+fn draw_bank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, wall: &SpriteUV, origin: Vec3f, dir: Vec2f) {
+	// Slope inward by four pixels so the shore is visible even from directly above.
+	let center = origin + ((Vec2f::dup(1.0) + dir) * (T_S * 0.5)).vec3(0.0);
+	let along = Vec2(dir.y, -dir.x).vec3(0.0) * (T_S * 0.5);
+	let a = center - along;
+	let b = center + along;
+	let down = Vec3(0.0, 0.0, -WATER_DEPTH);
+	let slope = down - dir.vec3(0.0) * 4.0;
+	let rim = [47, 105, 220, 255];
+	let deep = [9, 29, 100, 255];
+
+	// Cap the ends where the bank stops in the middle of a pool.
+	let mut p = cv.begin(shade::PrimType::Triangles, 6, 4);
+	p.add_indices(&[0, 1, 2, 0, 2, 3, 0, 3, 4, 1, 5, 2]);
+	p.add_vertices(&[
+		Vertex { pos: a, uv: wall.top_left, color: rim },
+		Vertex { pos: b, uv: wall.top_right, color: rim },
+		Vertex { pos: b + slope, uv: wall.bottom_right, color: deep },
+		Vertex { pos: a + slope, uv: wall.bottom_left, color: deep },
+		Vertex { pos: a + down, uv: wall.bottom_left, color: deep },
+		Vertex { pos: b + down, uv: wall.bottom_right, color: deep },
+	]);
+}
+
+pub(crate) fn draw_objects(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, camera: &shade::d3::Camera, fx: &RenderState, resx: &Resources) {
 	// Collect and sort the objects by Y position
 	// Some sprites are slightly offset in Y, so round to the nearest integer tile
 	let mut sorted_objects: Vec<_> = fx.objects.values().map(|obj| &obj.data).collect();
@@ -420,4 +519,20 @@ pub fn field(cv: &mut shade::im::DrawBuilder::<render::Vertex, render::Uniform>,
 		// Draw the object
 		draw(cv, Some(camera), resx, obj.pos, obj.sprite, obj.model, obj.frame, obj.alpha);
 	}
+}
+
+#[test]
+fn banks_follow_water_edges() {
+	let mut field = RenderField { width: 3, height: 3, terrain: vec![Terrain::Water; 9] };
+	let center = Vec2(1, 1);
+	field.set_terrain(Vec2(0, 0), Terrain::Wall);
+	field.set_terrain(Vec2(0, 1), Terrain::LilyPad);
+	field.set_terrain(Vec2(1, 0), Terrain::WaterHazard);
+	assert_eq!(bank_directions(center, |pos| field.get_terrain(pos)).count(), 0);
+
+	// Filling a tile should expose its neighbors' banks immediately.
+	field.set_terrain(Vec2(2, 1), Terrain::Dirt);
+	assert!(bank_directions(center, |pos| field.get_terrain(pos)).eq([Vec2i::X]));
+	field.set_terrain(Vec2(2, 1), Terrain::Water);
+	assert!(bank_directions(Vec2(2, 2), |pos| field.get_terrain(pos)).eq([Vec2i::Y, Vec2i::X]));
 }

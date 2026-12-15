@@ -120,7 +120,10 @@ impl RenderState {
 				cv.uniform.environment_uv_scale = uv_scale;
 			}
 		}
-		render::field(&mut cv, camera, self, resx, time);
+		let frame = (time * 8.0) as i32 as u16;
+		render::draw_terrain(g, &mut cv, camera, resx, Vec2(self.field.width, self.field.height),
+			|pos| self.field.get_terrain(pos), |terrain| ((self.tiles)(terrain), frame), shadow);
+		render::draw_objects(&mut cv, camera, self, resx);
 		cv.draw(g);
 	}
 	pub fn draw_effects(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>) {

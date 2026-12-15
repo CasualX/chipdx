@@ -65,8 +65,6 @@ impl LightMap {
 				let pos = (tile_pos.cast::<f32>() + Vec2f::dup(0.5)) * TILE_SIZE;
 				let phase = time + x as f64 * 0.13 + y as f64 * 0.23;
 				match field.get_terrain(tile_pos) {
-					Terrain::Water if is_surface_edge(field, tile_pos, |tile| tile == Terrain::Water) =>
-						self.add(pos, 47.0, [30, 148, 255], 0.72 + 0.07 * (phase * 1.7).sin() as f32, vision),
 					tile if is_ice(tile) && is_surface_edge(field, tile_pos, is_ice) =>
 						self.add(pos, 34.0, [83, 168, 255], 0.34, vision),
 					tile if is_force_floor(tile) && is_surface_edge(field, tile_pos, is_force_floor) =>
