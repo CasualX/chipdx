@@ -291,23 +291,21 @@ fn draw_portal(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV,
 	});
 }
 
-fn draw_tank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, pos: Vec3<f32>, face_dir: Option<chipty::Compass>, alpha: f32) {
-	let mut p = cv.begin(shade::PrimType::Triangles, 8, 8);
-
-	p.add_indices(&[
-		0, 1, 4, 4, 1, 5,
-		1, 2, 5, 5, 2, 6,
-		2, 3, 6, 6, 3, 7,
-		4, 6, 7, 4, 5, 6,
-	]);
-
-	let s = 8.0;
-	let tall = 8.0;
-
-	let color = [255, 255, 255, (alpha * 255.0) as u8];
+fn draw_directional_mesh(
+	cv: &mut shade::im::DrawBuilder<Vertex, Uniform>,
+	spr: &SpriteUV,
+	pos: Vec3f,
+	face_dir: Option<chipty::Compass>,
+	color: [u8; 4],
+	points: &[(Vec2f, f32)],
+	indices: &[u16],
+) {
+	let mut p = cv.begin(shade::PrimType::Triangles, points.len(), indices.len() / 3);
+	p.add_indices(indices);
 	let face_dir = face_dir.unwrap_or(chipty::Compass::Up);
 
-	let tank_uv = |p: Vec2f| {
+	// Project the rotated XY coordinates onto the sprite so height never stretches the top view.
+	let sprite_uv = |p: Vec2f| {
 		let u = p.x / spr.width;
 		let v = p.y / spr.height;
 		let top = spr.top_left + (spr.top_right - spr.top_left) * u;
@@ -326,6 +324,19 @@ fn draw_tank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, p
 		}
 	};
 
+	for &(local_pos, z) in points {
+		let local_pos = rotate(local_pos);
+		p.add_vertex(Vertex {
+			pos: pos + (local_pos - spr.origin).vec3(z),
+			uv: sprite_uv(local_pos),
+			color,
+		});
+	}
+}
+
+fn draw_tank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, pos: Vec3f, face_dir: Option<chipty::Compass>, color: [u8; 4]) {
+	let s = 8.0;
+	let tall = 8.0;
 	let points = [
 		(Vec2f(0.0, 0.0), 0.0),
 		(Vec2f(0.0, spr.height), 0.0),
@@ -337,14 +348,31 @@ fn draw_tank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, p
 		(Vec2f(spr.width - s, 0.0), tall),
 	];
 
-	for &(local_pos, z) in &points {
-		let local_pos = rotate(local_pos);
-		p.add_vertex(Vertex {
-			pos: pos + local_pos.vec3(z),
-			uv: tank_uv(local_pos),
-			color,
-		});
-	}
+	draw_directional_mesh(cv, spr, pos, face_dir, color, &points, &[
+		0, 1, 4, 4, 1, 5,
+		1, 2, 5, 5, 2, 6,
+		2, 3, 6, 6, 3, 7,
+		4, 6, 7, 4, 5, 6,
+	]);
+}
+
+fn draw_glider(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, pos: Vec3f, face_dir: Option<chipty::Compass>, color: [u8; 4]) {
+	let base = 12.0;
+	let tail = 20.0;
+	let mid = spr.width * 0.5;
+	// Both wings fold from the low nose to the rear corners. Only the tail center rises.
+	let points = [
+		(Vec2f(0.0, 0.0), base),
+		(Vec2f(0.0, spr.height), base),
+		(Vec2f(mid, 0.0), base),
+		(Vec2f(mid, spr.height), tail),
+		(Vec2f(spr.width, 0.0), base),
+		(Vec2f(spr.width, spr.height), base),
+	];
+	draw_directional_mesh(cv, spr, pos, face_dir, color, &points, &[
+		0, 1, 2, 1, 3, 2,
+		2, 3, 5, 2, 5, 4,
+	]);
 }
 
 pub fn draw(
@@ -381,8 +409,8 @@ pub fn draw(
 		chipty::ModelId::FlatSprite => draw_floor(cv, &spr, pos, 3.0, 12.0, color),
 		chipty::ModelId::ReallyFlatSprite => draw_floor(cv, &spr, pos, 6.0, 10.0, color),
 		chipty::ModelId::FloorSprite => draw_floor(cv, &spr, pos, 1.0, 1.0, color),
-		chipty::ModelId::Tank => draw_tank(cv, &spr, pos, face_dir, alpha),
-		chipty::ModelId::Glider => unimplemented!(),//draw_glider(cv, &spr, pos, face_dir, alpha),
+		chipty::ModelId::Tank => draw_tank(cv, &spr, pos, face_dir, color),
+		chipty::ModelId::Glider => draw_glider(cv, &spr, pos, face_dir, color),
 	}
 }
 

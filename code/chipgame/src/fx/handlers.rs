@@ -376,6 +376,7 @@ fn model_for_kind(kind: chipty::EntityKind) -> chipty::ModelId {
 		chipty::EntityKind::Block => chipty::ModelId::Wall,
 		chipty::EntityKind::IceBlock => chipty::ModelId::Wall,
 		chipty::EntityKind::Tank => chipty::ModelId::Tank,
+		chipty::EntityKind::Glider => chipty::ModelId::Glider,
 		chipty::EntityKind::Bug => chipty::ModelId::FlatSprite,
 		chipty::EntityKind::Blob => chipty::ModelId::ReallyFlatSprite,
 		chipty::EntityKind::Paramecium => chipty::ModelId::ReallyFlatSprite,
