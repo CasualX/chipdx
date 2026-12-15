@@ -156,7 +156,7 @@ impl FxEditState {
 		cv.uniform.shadow_tint = Vec3::dup(1.0);
 
 		render::draw_terrain(g, &mut cv, camera, resx, Vec2(self.edit.width, self.edit.height),
-			|pos| self.edit.get_terrain(pos), |terrain| ((self.tiles)(terrain), terrain_frame(self.time, terrain)), false);
+			|pos| self.edit.get_terrain(pos), |terrain| ((self.tiles)(terrain), terrain_frame(self.time, terrain)), false, self.time);
 		self.draw_terrain_overlays(&mut cv, resx, camera);
 		cv.draw(g);
 

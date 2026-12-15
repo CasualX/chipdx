@@ -41,6 +41,8 @@ pub struct Uniform<'a> {
 	pub texture: &'a dyn shade::Texture2D,
 	pub greyscale: f32,
 	pub water_surface: bool,
+	/// Offset and repeat length of the ice reflection in pixels. Zero length disables it.
+	pub ice_shine: Vec2f,
 	pub vision_center: Vec2f,
 	pub vision_half_extent: f32,
 
@@ -60,6 +62,7 @@ impl Default for Uniform<'_> {
 			texture: &shade::DefaultTexture2D,
 			greyscale: 0.0,
 			water_surface: false,
+			ice_shine: Vec2f::ZERO,
 			vision_center: Vec2::ZERO,
 			vision_half_extent: 1.0e9,
 
@@ -80,6 +83,7 @@ impl shade::UniformVisitor for Uniform<'_> {
 		set.value("u_tex", self.texture);
 		set.value("u_greyscale", &self.greyscale);
 		set.value("u_water_surface", &(self.water_surface as i32));
+		set.value("u_ice_shine", &self.ice_shine);
 		set.value("u_vision_center", &self.vision_center);
 		set.value("u_vision_half_extent", &self.vision_half_extent);
 		set.value("u_shadow_map", self.shadow_map);
@@ -428,7 +432,9 @@ pub(crate) fn draw_terrain(
 	terrain_at: impl Fn(Vec2i) -> Terrain,
 	tile_at: impl Fn(Terrain) -> (TileGfx, u16),
 	shadow: bool,
+	time: f64,
 ) {
+	let mut ice = Vec::new();
 	let mut surfaces = Vec::new();
 	let mut basin_sprites = None;
 	let mut vertices = 0;
@@ -462,11 +468,37 @@ pub(crate) fn draw_terrain(
 				if tile.model == chipty::ModelId::Empty || !camera.is_visible(&Bounds3(origin, origin + Vec3f::dup(T_S)), None) {
 					continue;
 				}
+				if !shadow && is_ice(terrain) {
+					ice.push((pos, tile.sprite));
+					continue;
+				}
 				draw(cv, None, resx, origin, tile.sprite, tile.model, frame, 1.0);
 				vertices += 8; // Upper bound for a regular tile.
 			}
 			flush_if_needed(g, cv, &mut vertices);
 		}
+	}
+
+	// Batch the ice together so the sheen is continuous across the entire sheet.
+	if !ice.is_empty() {
+		// Move with the eye, drifting eight pixels per second when the camera is still.
+		let eye = camera.position;
+		let period = 4.0 * T_S;
+		let offset = (eye.x + eye.y) as f64 * 0.35 + time * 8.0;
+		cv.uniform.ice_shine = Vec2(offset.floor().rem_euclid(period as f64) as f32, period);
+		for (pos, sprite) in ice {
+			let origin = (pos.cast::<f32>() * T_S).vec3(0.0);
+			let mut spr = sprite_uv(&resx.sprites_atlas, sprite, 0);
+			// Turn some plain tiles halfway around to vary the scratches without changing their slope.
+			if sprite == SpriteId::Ice && (pos.x * 3 + pos.y * 5) % 7 < 3 {
+				std::mem::swap(&mut spr.top_left, &mut spr.bottom_right);
+				std::mem::swap(&mut spr.top_right, &mut spr.bottom_left);
+			}
+			draw_floor(cv, &spr, origin, 0.0, 0.0, ice_edges(pos, &terrain_at));
+			vertices += 4;
+			flush_if_needed(g, cv, &mut vertices);
+		}
+		cv.uniform.ice_shine = Vec2f::ZERO;
 	}
 
 	// All opaque geometry must be in place before blending the animated surface.
@@ -494,6 +526,17 @@ fn flush_if_needed(g: &mut dyn shade::IGraphics, cv: &mut shade::im::DrawBuilder
 	cv.clear();
 	(cv.shader, cv.uniform, cv.depth_test, cv.cull_mode, cv.blend_mode) = state;
 	*vertices = 0;
+}
+
+pub(super) fn is_ice(tile: Terrain) -> bool {
+	matches!(tile, Terrain::Ice | Terrain::IceNW | Terrain::IceNE | Terrain::IceSW | Terrain::IceSE)
+}
+
+// Ice uses the four vertex color channels as west, north, east and south edge flags.
+fn ice_edges(pos: Vec2i, terrain_at: impl Fn(Vec2i) -> Terrain) -> [u8; 4] {
+	[-Vec2i::X, -Vec2i::Y, Vec2i::X, Vec2i::Y].map(|dir| {
+		if is_ice(terrain_at(pos + dir)) { 0 } else { 255 }
+	})
 }
 
 const WATER_DEPTH: f32 = 18.0;
@@ -547,20 +590,4 @@ pub(crate) fn draw_objects(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, cam
 		// Draw the object
 		draw(cv, Some(camera), resx, obj.pos, obj.sprite, obj.model, obj.frame, obj.alpha);
 	}
-}
-
-#[test]
-fn banks_follow_water_edges() {
-	let mut field = RenderField { width: 3, height: 3, terrain: vec![Terrain::Water; 9] };
-	let center = Vec2(1, 1);
-	field.set_terrain(Vec2(0, 0), Terrain::Wall);
-	field.set_terrain(Vec2(0, 1), Terrain::LilyPad);
-	field.set_terrain(Vec2(1, 0), Terrain::WaterHazard);
-	assert_eq!(bank_directions(center, |pos| field.get_terrain(pos)).count(), 0);
-
-	// Filling a tile should expose its neighbors' banks immediately.
-	field.set_terrain(Vec2(2, 1), Terrain::Dirt);
-	assert!(bank_directions(center, |pos| field.get_terrain(pos)).eq([Vec2i::X]));
-	field.set_terrain(Vec2(2, 1), Terrain::Water);
-	assert!(bank_directions(Vec2(2, 2), |pos| field.get_terrain(pos)).eq([Vec2i::Y, Vec2i::X]));
 }

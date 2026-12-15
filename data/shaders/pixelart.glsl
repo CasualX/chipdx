@@ -1,7 +1,7 @@
 #version unified 330 core, 300 es
 
 #ifdef GLSL_ES
-precision mediump float;
+precision highp float;
 #endif
 
 #ifdef VERTEX_SHADER
@@ -48,6 +48,7 @@ void main() {
 
 #ifdef FRAGMENT_SHADER
 uniform int u_water_surface;
+uniform vec2 u_ice_shine;
 out vec4 FragColor;
 
 vec4 sample_pixelart(sampler2D tex, vec2 uv) {
@@ -61,6 +62,45 @@ vec4 sample_pixelart(sampler2D tex, vec2 uv) {
 		sample_texels = seam + clamp((texels - seam) / footprint, -0.5, 0.5);
 	#endif
 	return texture(tex, sample_texels / vec2(textureSize(tex, 0)));
+}
+
+vec3 shade_ice(vec3 sprite, vec4 edges) {
+	// Recolor the cyan, teal and white pixels while preserving the gray corner rails.
+	float ice = max(smoothstep(0.0, 0.21, sprite.g - sprite.r), smoothstep(0.54, 1.0, sprite.g));
+	vec2 pixel = floor(v_worldpos.xy);
+	vec2 tile = mod(pixel, 32.0);
+	vec4 dist = mix(vec4(32.0), vec4(tile, 31.0 - tile), edges);
+	float light_side = min(dist.x, dist.y);
+	float dark_side = min(dist.z, dist.w);
+
+	// Break up the reflection into narrow and wide pixel bands.
+	float band = mod(pixel.x + pixel.y - u_ice_shine.x, u_ice_shine.y);
+	vec3 frost = vec3(0.20, 0.67, 0.99);
+	if (band < 4.0) frost = vec3(0.57, 0.93, 1.0);
+	else if (band < 18.0) frost = vec3(0.38, 0.83, 1.0);
+	else if (band < 23.0) frost = vec3(0.29, 0.76, 1.0);
+	else if (band < 25.0) frost = vec3(0.61, 0.94, 1.0);
+	else if (band > 98.0) frost = vec3(0.14, 0.54, 0.92);
+	else if (band > 70.0 && band < 78.0) frost = vec3(0.29, 0.76, 1.0);
+
+	if (light_side < 1.0) frost = vec3(0.94, 1.0, 1.0);
+	else if (light_side < 2.0) frost = vec3(0.52, 0.92, 1.0);
+	else if (dark_side < 1.0) frost = vec3(0.03, 0.16, 0.46);
+	else if (dark_side < 2.0) frost = vec3(0.07, 0.37, 0.80);
+
+	frost *= mix(vec3(0.46, 0.64, 0.86), vec3(1.0), sprite.g);
+	frost = mix(frost, vec3(1.0), 0.42 * sprite.r);
+
+	// A fixed spot on each tile catches the light as the reflection passes.
+	vec2 cell = floor(pixel / 32.0);
+	vec2 spot = 6.0 + mod(vec2(7.0, 11.0) * cell.x + vec2(13.0, 3.0) * cell.y, 20.0);
+	vec2 d = tile - spot;
+	float flash = abs(band - d.x - d.y - 10.0);
+	float arm = 3.0 - flash;
+	if (min(abs(d.x), abs(d.y)) == 0.0 && max(abs(d.x), abs(d.y)) <= arm) {
+		frost = vec3(1.0);
+	}
+	return mix(sprite, frost, ice);
 }
 
 vec3 illuminate(vec3 color) {
@@ -88,7 +128,11 @@ void main() {
 	vec2 edge_fade_axis = 1.0 - pow(1.0 - edge_t, vec2(3.0));
 	float edge_fade = edge_fade_axis.x * edge_fade_axis.y;
 
-	color = clamp(v_color * color, 0.0, 1.0);
+	if (u_ice_shine.y > 0.0) {
+		color.rgb = shade_ice(color.rgb, v_color);
+	} else {
+		color = clamp(v_color * color, 0.0, 1.0);
+	}
 	if (u_water_surface != 0) {
 		// The water palette has white crests, cyan water and blue troughs.
 		color.a *= 0.21 + 0.30 * color.r + 0.14 * (1.0 - color.g);

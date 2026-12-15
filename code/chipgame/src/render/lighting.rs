@@ -162,10 +162,6 @@ impl LightMap {
 	}
 }
 
-fn is_ice(tile: Terrain) -> bool {
-	matches!(tile, Terrain::Ice | Terrain::IceNW | Terrain::IceNE | Terrain::IceSW | Terrain::IceSE)
-}
-
 fn is_force_floor(tile: Terrain) -> bool {
 	matches!(tile, Terrain::ForceN | Terrain::ForceW | Terrain::ForceS | Terrain::ForceE | Terrain::ForceRandom)
 }
