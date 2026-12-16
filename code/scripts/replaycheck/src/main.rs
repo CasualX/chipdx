@@ -1,11 +1,11 @@
-use std::{collections::HashMap, fs, path::{Path, PathBuf}, process::ExitCode};
+use std::{collections::BTreeMap, fs, path::{Path, PathBuf}, process::ExitCode};
 
-fn load_levels(path: &Path) -> Result<HashMap<String, chipty::LevelDto>, String> {
+fn load_levels(path: &Path) -> Result<BTreeMap<String, chipty::LevelDto>, String> {
 	let index = if path.is_dir() { path.join("index.json") } else { path.to_owned() };
 	let content = fs::read_to_string(&index).map_err(|err| format!("{}: {err}", index.display()))?;
 	let levelset: chipty::LevelSetDto = serde_json::from_str(&content)
 		.map_err(|err| format!("{}: {err}", index.display()))?;
-	let mut levels = HashMap::new();
+	let mut levels = BTreeMap::new();
 	for entry in levelset.levels {
 		let level = match entry {
 			chipty::LevelRef::Direct(level) => level,
@@ -45,6 +45,36 @@ fn play(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<(), Stri
 		}
 	}
 	Err("Replay ended without GameOver(LevelComplete)".into())
+}
+
+fn check_embedded(levelset: &Path) -> Result<bool, String> {
+	let levels = load_levels(levelset)?;
+	if levels.is_empty() {
+		return Err("Levelset contains no levels".into());
+	}
+	let mut passed = 0;
+	let mut failed = 0;
+	for (name, level) in levels {
+		let replays = level.replays.as_deref().unwrap_or_default();
+		if replays.is_empty() {
+			eprintln!("FAIL: {name}: no embedded replays");
+			failed += 1;
+		}
+		for (i, replay) in replays.iter().enumerate() {
+			match play(&level, replay) {
+				Ok(()) => {
+					println!("PASS: {name} replay {}", i + 1);
+					passed += 1;
+				},
+				Err(err) => {
+					eprintln!("FAIL: {name} replay {}: {err}", i + 1);
+					failed += 1;
+				},
+			}
+		}
+	}
+	println!("{passed} passed, {failed} failed");
+	Ok(failed == 0)
 }
 
 fn check(levelset: &Path, replays: &Path) -> Result<bool, String> {
@@ -91,11 +121,16 @@ fn check(levelset: &Path, replays: &Path) -> Result<bool, String> {
 
 fn main() -> ExitCode {
 	let matches = clap::command!()
-		.about("Check replay completion, matching each replay's level_name to a level in the set")
+		.about("Check embedded solutions or match external replays by level_name")
 		.arg(clap::arg!(<LEVELSET> "Levelset directory or index.json").value_parser(clap::value_parser!(PathBuf)))
-		.arg(clap::arg!(<REPLAYS> "Directory containing replay JSON files").value_parser(clap::value_parser!(PathBuf)))
+		.arg(clap::arg!([REPLAYS] "Directory of external replay JSON files instead of embedded solutions").value_parser(clap::value_parser!(PathBuf)))
 		.get_matches();
-	match check(matches.get_one::<PathBuf>("LEVELSET").unwrap(), matches.get_one::<PathBuf>("REPLAYS").unwrap()) {
+	let levelset = matches.get_one::<PathBuf>("LEVELSET").unwrap();
+	let result = match matches.get_one::<PathBuf>("REPLAYS") {
+		Some(replays) => check(levelset, replays),
+		None => check_embedded(levelset),
+	};
+	match result {
 		Ok(true) => ExitCode::SUCCESS,
 		Ok(false) => ExitCode::FAILURE,
 		Err(err) => {

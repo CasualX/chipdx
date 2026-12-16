@@ -164,8 +164,14 @@ pub fn entity_step(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 		}
 	}
 
-	if fx.game.field.get_terrain(ent.pos) == chipty::Terrain::LilyPad && !matches!(ent.kind, chipty::EntityKind::Glider | chipty::EntityKind::FireBall) {
-		dip_lily_pad(fx, ent.pos);
+	if weighs_down_lily_pad(ent.kind) {
+		if fx.game.field.get_terrain(ent.pos) == chipty::Terrain::LilyPad {
+			dip_lily_pad(fx, ent.pos);
+		}
+		// A block placed on a pad can leave it intact.
+		if fx.game.field.get_terrain(src) == chipty::Terrain::LilyPad {
+			release_lily_pad(fx, src);
+		}
 	}
 }
 
@@ -232,6 +238,7 @@ pub fn player_activity(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 
 pub fn bomb_explode(fx: &mut FxState, pos: Vec2i) {
 	effect(fx, pos, render::EffectType::Sparkles);
+	release_lily_pad(fx, pos);
 
 	let bomb_center = Vec3::new(pos.x as f32 * 32.0 + 16.0, pos.y as f32 * 32.0 + 16.0, 0.0);
 	fx.camera.add_shake_at(bomb_center, 50.0, 1.0);
@@ -781,17 +788,42 @@ pub fn remove_wall_mirage(fx: &mut FxState, pos: Vec2<i32>) {
 	fx.render.objects.remove(obj_handle);
 }
 
-pub fn create_lily_pad(fx: &mut FxState, pos: Vec2i) {
-	let bob = render::Bob {
+fn weighs_down_lily_pad(kind: chipty::EntityKind) -> bool {
+	!matches!(kind, chipty::EntityKind::Glider | chipty::EntityKind::FireBall)
+}
+
+fn dipped_lily_pad_pos(pos: Vec2i) -> Vec3f {
+	Vec3(pos.x as f32 * 32.0, pos.y as f32 * 32.0 + 0.4, 1.2)
+}
+
+fn lily_pad_bob(fx: &mut FxState, pos: Vec2i) -> render::Bob {
+	render::Bob {
 		origin: Vec3(pos.x as f32 * 32.0, pos.y as f32 * 32.0 - 1.0, 2.6),
 		// Keep the rise visible in the top-down view too.
 		amplitude: Vec3(0.0, -0.65, 0.65),
 		angular_speed: 2.4,
 		phase: fx.random.uniform(0.0..std::f64::consts::TAU),
+	}
+}
+
+fn lily_pad_occupied(fx: &FxState, pos: Vec2i) -> bool {
+	// Exploding bombs stay in the grid until the next tick.
+	fx.game.qt.get(pos).into_iter()
+		.filter_map(|handle| fx.game.ents.get(handle))
+		.any(|ent| ent.flags & chipcore::EF_REMOVE == 0 && weighs_down_lily_pad(ent.kind))
+}
+
+pub fn create_lily_pad(fx: &mut FxState, pos: Vec2i) {
+	let (origin, anims) = if lily_pad_occupied(fx, pos) {
+		(dipped_lily_pad_pos(pos), Vec::new())
+	}
+	else {
+		let bob = lily_pad_bob(fx, pos);
+		(bob.position(fx.time), vec![render::AnimState::Bob(bob)])
 	};
 	let obj = render::Object {
 		data: render::ObjectData {
-			pos: bob.position(fx.time),
+			pos: origin,
 			sprite: chipty::SpriteId::LilyPadA,
 			frame: 0,
 			model: chipty::ModelId::Floor,
@@ -800,7 +832,7 @@ pub fn create_lily_pad(fx: &mut FxState, pos: Vec2i) {
 			depth_test: true,
 		},
 		anim: render::Animation {
-			anims: vec![render::AnimState::Bob(bob)],
+			anims,
 			unalive_after_anim: false,
 		},
 	};
@@ -814,16 +846,26 @@ fn dip_lily_pad(fx: &mut FxState, pos: Vec2i) {
 	let Some(&handle) = fx.lily_pads.get(&pos) else { return };
 	let Some(obj) = fx.render.objects.get_mut(handle) else { return };
 
-	// Whichever way the occupant steps off, the pad will sink.
 	obj.anim.anims.clear();
 	obj.anim.anims.push(render::AnimState::MoveStep(render::MoveStep {
 		start_pos: obj.data.pos,
-		end_pos: Vec3(pos.x as f32 * 32.0, pos.y as f32 * 32.0 + 0.4, 1.2),
+		end_pos: dipped_lily_pad_pos(pos),
 		move_time: fx.time,
 		duration: 0.16,
 		jump_height: 0.0,
 		sprite_after: None,
 	}));
+}
+
+fn release_lily_pad(fx: &mut FxState, pos: Vec2i) {
+	let Some(&handle) = fx.lily_pads.get(&pos) else { return };
+	if lily_pad_occupied(fx, pos) {
+		return;
+	}
+	let bob = lily_pad_bob(fx, pos);
+	let Some(obj) = fx.render.objects.get_mut(handle) else { return };
+	obj.anim.anims.clear();
+	obj.anim.anims.push(render::AnimState::Bob(bob));
 }
 
 fn remove_lily_pad(fx: &mut FxState, pos: Vec2i) {

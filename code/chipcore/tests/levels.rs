@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, path::Path};
 
 fn run_game(game: &mut chipcore::GameState, inputs: &[u8]) -> i32 {
 	let mut i = 0;
@@ -12,7 +12,7 @@ fn run_game(game: &mut chipcore::GameState, inputs: &[u8]) -> i32 {
 	(inputs.len() - i) as i32
 }
 
-fn test_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) {
+fn test_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> chipcore::GameState {
 	let seed: u64 = u64::from_str_radix(&replay.seed, 16).unwrap();
 
 	let mut game = chipcore::GameState::default();
@@ -24,6 +24,30 @@ fn test_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) {
 	assert!(game.is_game_over(), "Expected game over at end of replay");
 	assert_eq!(game.time + add, replay.ticks, "Tick count mismatch");
 	assert_eq!(game.ps.bonks, replay.bonks, "Bonk count mismatch");
+	game
+}
+
+#[test]
+fn lily_marshes() {
+	let dir = Path::new("../../levelsets/lily-marshes");
+	let index: chipty::LevelSetDto = serde_json::from_slice(&fs::read(dir.join("index.json")).unwrap()).unwrap();
+	assert!(!index.levels.is_empty());
+	for entry in index.levels {
+		let level = match entry {
+			chipty::LevelRef::Direct(level) => level,
+			chipty::LevelRef::Indirect(path) => serde_json::from_slice(&fs::read(dir.join(path)).unwrap()).unwrap(),
+		};
+		let replays = level.replays.as_deref().unwrap_or_default();
+		assert!(!replays.is_empty(), "{} has no embedded solution", level.name);
+		for (i, replay) in replays.iter().enumerate() {
+			eprintln!("Playing {} replay {}", level.name, i + 1);
+			let mut game = test_replay(&level, replay);
+			assert!(game.events.take().contains(&chipcore::GameEvent::GameOver {
+				reason: chipcore::GameOverReason::LevelComplete,
+			}), "{} replay {} did not complete the level", level.name, i + 1);
+			assert_eq!(game.ps.steps, replay.steps, "Step count mismatch in {}", level.name);
+		}
+	}
 }
 
 #[test]

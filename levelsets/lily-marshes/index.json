@@ -1,0 +1,30 @@
+{
+  "name": "lily-marshes",
+  "title": "The Lily Marshes",
+  "subtitle": "Follow the old millstream beyond the sunken fort.",
+  "difficulty": 3,
+  "unlock_all_levels": true,
+  "splash": "splash.png",
+  "about": [
+    "The road to the fort lies under the water.",
+    "Only the lilies still mark the way.",
+    "Beyond the fort, two kilns guide the ferry.",
+    "",
+    "A pad holds while you stand on it.",
+    "Watch what else crosses the water.",
+    "",
+    "All paths are open. Take your time."
+  ],
+  "levels": [
+    "lv/01.json",
+    "lv/02.json",
+    "lv/03.json",
+    "lv/04.json",
+    "lv/05.json",
+    "lv/06.json",
+    "lv/07.json",
+    "lv/08.json",
+    "lv/09.json",
+    "lv/10.json"
+  ]
+}
