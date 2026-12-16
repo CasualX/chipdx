@@ -58,7 +58,7 @@ pub struct Resources {
 	pub shader: Box<dyn shade::ShaderProgram>,
 	pub shader_shadowmap: Box<dyn shade::ShaderProgram>,
 	pub shader_environment: Box<dyn shade::ShaderProgram>,
-	pub environment_lighting_default: bool,
+	pub environment_effects_default: bool,
 	pub shader2d_pixelart: Box<dyn shade::ShaderProgram>,
 	pub backbuffer_viewport: Bounds2i,
 
@@ -150,7 +150,7 @@ impl Resources {
 			shader: shaders.remove("PixelArt").expect("PixelArt shader is not configured"),
 			shader_shadowmap: shaders.remove("PixelArtShadowMap").expect("PixelArtShadowMap shader is not configured"),
 			shader_environment: compile_static_shader(g, "lighting.glsl", include_str!("../render/lighting.glsl")),
-			environment_lighting_default: config.environment_lighting,
+			environment_effects_default: config.environment_effects,
 			shader2d_pixelart: compile_static_shader(g, "pixelart.glsl", shade::shaders::PIXELART),
 			backbuffer_viewport: Bounds2i::ZERO,
 

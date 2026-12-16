@@ -4,7 +4,7 @@ use super::*;
 pub struct OptionsMenu {
 	pub selected: u8,
 	pub options: chipty::OptionsDto,
-	pub environment_lighting: bool,
+	pub environment_effects: bool,
 }
 
 impl OptionsMenu {
@@ -44,8 +44,8 @@ impl OptionsMenu {
 					MenuEvent::SetZoomMode { value: self.options.zoom_mode }
 				}
 				4 => {
-					self.environment_lighting = !self.environment_lighting;
-					MenuEvent::SetEnvironmentLighting { value: self.environment_lighting }
+					self.environment_effects = !self.environment_effects;
+					MenuEvent::SetEnvironmentEffects { value: self.environment_effects }
 				}
 				5 => {
 					self.options.assist_mode = !self.options.assist_mode;
@@ -98,7 +98,7 @@ impl OptionsMenu {
 			&fmtools::fmt!("Sound effects: "{get_flag(self.options.sound_effects)}),
 			&fmtools::fmt!("Perspective: "{get_flag(self.options.perspective)}),
 			&fmtools::fmt!("Camera zoom: "{get_zoom(self.options.zoom_mode)}),
-			&fmtools::fmt!("Environment lighting: "{get_flag(self.environment_lighting)}),
+			&fmtools::fmt!("Environment effects: "{get_flag(self.environment_effects)}),
 			&fmtools::fmt!("Assist mode: "{get_flag(self.options.assist_mode)}),
 			&fmtools::fmt!("Step mode: "{get_flag(self.options.step_mode)}),
 			&fmtools::fmt!("Auto save replays: "{get_flag(self.options.auto_save_replay)}),

@@ -163,7 +163,7 @@ impl LightMap {
 }
 
 fn is_force_floor(tile: Terrain) -> bool {
-	matches!(tile, Terrain::ForceN | Terrain::ForceW | Terrain::ForceS | Terrain::ForceE | Terrain::ForceRandom)
+	tile == Terrain::ForceRandom || force_direction(tile).is_some()
 }
 
 fn is_surface_edge(field: &RenderField, pos: Vec2i, same_surface: impl Fn(Terrain) -> bool) -> bool {

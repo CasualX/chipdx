@@ -41,7 +41,7 @@ fn create_instance() -> Box<PlayInstance> {
 	config.render_scale = 0.5;
 	let (graphics, resx) = create_graphics_resources(&config);
 	let mut play = chipgame::play::PlayState::default();
-	play.environment_lighting_default = Some(config.environment_lighting);
+	play.environment_effects_default = Some(config.environment_effects);
 	Box::new(PlayInstance { graphics, resx, play })
 }
 

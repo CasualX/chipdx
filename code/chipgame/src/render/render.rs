@@ -423,6 +423,19 @@ pub fn draw_tile(cv: &mut shade::im::DrawBuilder::<render::Vertex, render::Unifo
 	draw(cv, None, resx, pos, tile.sprite, tile.model, 0, 1.0);
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FieldPass {
+	Shadow,
+	Classic,
+	Enhanced,
+}
+
+impl FieldPass {
+	pub(crate) fn scene(environment_effects: bool) -> Self {
+		if environment_effects { Self::Enhanced } else { Self::Classic }
+	}
+}
+
 pub(crate) fn draw_terrain(
 	g: &mut dyn shade::IGraphics,
 	cv: &mut shade::im::DrawBuilder<Vertex, Uniform>,
@@ -430,24 +443,27 @@ pub(crate) fn draw_terrain(
 	resx: &Resources,
 	size: Vec2i,
 	terrain_at: impl Fn(Vec2i) -> Terrain,
-	tile_at: impl Fn(Terrain) -> (TileGfx, u16),
-	shadow: bool,
+	tile_at: impl Fn(Terrain, u16) -> (TileGfx, u16),
+	pass: FieldPass,
 	time: f64,
 ) {
 	let mut ice = Vec::new();
 	let mut surfaces = Vec::new();
 	let mut basin_sprites = None;
 	let mut vertices = 0;
+	let frame = (time * 8.0) as i32 as u16;
+	// Scroll one tile every four seconds, independently of the sprite's animation cycle.
+	let scroll = (time.rem_euclid(4.0) / 4.0) as f32 * T_S;
 	cv.blend_mode = shade::BlendMode::Solid;
 	for y in 0..size.y {
 		for x in 0..size.x {
 			let pos = Vec2(x, y);
 			let terrain = terrain_at(pos);
 			let origin = (pos.cast::<f32>() * T_S).vec3(0.0);
-			if is_water(terrain) {
+			if pass != FieldPass::Classic && is_water(terrain) {
 				// Neither the surface nor the submerged geometry needs to cast a shadow.
 				let bounds = Bounds3(origin - Vec3f::Z * WATER_DEPTH, origin + Vec3(T_S, T_S, 0.0));
-				if shadow || !camera.is_visible(&bounds, None) {
+				if pass == FieldPass::Shadow || !camera.is_visible(&bounds, None) {
 					continue;
 				}
 
@@ -464,16 +480,21 @@ pub(crate) fn draw_terrain(
 				surfaces.push(origin);
 			}
 			else {
-				let (tile, frame) = tile_at(terrain);
+				let (tile, frame) = tile_at(terrain, frame);
 				if tile.model == chipty::ModelId::Empty || !camera.is_visible(&Bounds3(origin, origin + Vec3f::dup(T_S)), None) {
 					continue;
 				}
-				if !shadow && is_ice(terrain) {
+				if pass == FieldPass::Enhanced && is_ice(terrain) {
 					ice.push((pos, tile.sprite));
 					continue;
 				}
-				draw(cv, None, resx, origin, tile.sprite, tile.model, frame, 1.0);
-				vertices += 8; // Upper bound for a regular tile.
+				if let Some(dir) = force_direction(terrain).filter(|_| pass == FieldPass::Enhanced && scroll > 0.0) {
+					let spr = sprite_uv(&resx.sprites_atlas, tile.sprite, frame);
+					draw_force_floor(cv, &spr, origin, dir, scroll);
+				} else {
+					draw(cv, None, resx, origin, tile.sprite, tile.model, frame, 1.0);
+				}
+				vertices += 8; // A regular tile or two halves of a scrolling floor.
 			}
 			flush_if_needed(g, cv, &mut vertices);
 		}
@@ -503,7 +524,7 @@ pub(crate) fn draw_terrain(
 
 	// All opaque geometry must be in place before blending the animated surface.
 	if !surfaces.is_empty() {
-		let (tile, frame) = tile_at(Terrain::Water);
+		let (tile, frame) = tile_at(Terrain::Water, frame);
 		let surface = sprite_uv(&resx.sprites_atlas, tile.sprite, frame);
 		cv.blend_mode = shade::BlendMode::Alpha;
 		cv.uniform.water_surface = true;
@@ -526,6 +547,39 @@ fn flush_if_needed(g: &mut dyn shade::IGraphics, cv: &mut shade::im::DrawBuilder
 	cv.clear();
 	(cv.shader, cv.uniform, cv.depth_test, cv.cull_mode, cv.blend_mode) = state;
 	*vertices = 0;
+}
+
+pub(super) fn force_direction(terrain: Terrain) -> Option<Vec2f> {
+	match terrain {
+		Terrain::ForceN => Some(-Vec2f::Y),
+		Terrain::ForceW => Some(-Vec2f::X),
+		Terrain::ForceS => Some(Vec2f::Y),
+		Terrain::ForceE => Some(Vec2f::X),
+		_ => None,
+	}
+}
+
+fn draw_force_floor(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, origin: Vec3f, dir: Vec2f, scroll: f32) {
+	// Clip two copies to the tile so wrapping never samples a neighboring atlas sprite.
+	let u = (spr.top_right - spr.top_left) / T_S;
+	let v = (spr.bottom_left - spr.top_left) / T_S;
+	for distance in [scroll, scroll - T_S] {
+		let shift = dir * distance;
+		let dst = shift.max(Vec2f::ZERO);
+		let src = dst - shift;
+		let size = Vec2f::dup(T_S) - shift.abs();
+		let uv = spr.top_left + u * src.x + v * src.y;
+		let part = SpriteUV {
+			top_left: uv,
+			top_right: uv + u * size.x,
+			bottom_left: uv + v * size.y,
+			bottom_right: uv + u * size.x + v * size.y,
+			width: size.x,
+			height: size.y,
+			origin: Vec2f::ZERO,
+		};
+		draw_floor(cv, &part, origin + dst.vec3(0.0), 0.0, 0.0, [255; 4]);
+	}
 }
 
 pub(super) fn is_ice(tile: Terrain) -> bool {

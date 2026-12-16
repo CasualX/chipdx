@@ -10,7 +10,7 @@ pub struct PlayState {
 	pub save_data: SaveData,
 	pub metrics: shade::DrawMetrics,
 	pub single_level_session: bool,
-	pub environment_lighting_default: Option<bool>,
+	pub environment_effects_default: Option<bool>,
 }
 
 impl cvar::IVisit for PlayState {
@@ -307,7 +307,7 @@ impl PlayState {
 					let menu = menu::OptionsMenu {
 						selected: 0,
 						options: self.save_data.options.clone(),
-						environment_lighting: self.save_data.options.environment_lighting.or(self.environment_lighting_default).unwrap_or(true),
+						environment_effects: self.save_data.options.environment_effects.or(self.environment_effects_default).unwrap_or(true),
 					};
 					self.menu.stack.push(menu::Menu::Options(menu));
 				}
@@ -358,8 +358,8 @@ impl PlayState {
 						}
 					}
 				}
-				menu::MenuEvent::SetEnvironmentLighting { value } => {
-					self.save_data.options.environment_lighting = Some(value);
+				menu::MenuEvent::SetEnvironmentEffects { value } => {
+					self.save_data.options.environment_effects = Some(value);
 					self.save_data.save(self.lvsets.current());
 				}
 				menu::MenuEvent::SetAssistMode { value } => {
@@ -454,7 +454,7 @@ impl PlayState {
 
 		if let Some(fx) = &mut self.fx {
 			fx.hud_enabled = self.menu.stack.is_empty();
-			fx.environment_lighting = self.save_data.options.environment_lighting;
+			fx.environment_effects = self.save_data.options.environment_effects;
 			fx.draw(g, resx, time);
 		}
 

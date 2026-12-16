@@ -87,8 +87,8 @@ impl RenderState {
 		self.objects.retain(|_, obj| obj.update(ctx));
 		self.effects.retain(|efx| ctx.time < efx.start + efx.duration());
 	}
-	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>, environment_lighting: bool) {
-		self.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_lighting);
+	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>, environment_effects: bool) {
+		self.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_effects);
 		g.begin(&shade::BeginArgs::Immediate {
 			viewport: resx.viewport,
 			color: &[resx.backcolor()],
@@ -96,12 +96,13 @@ impl RenderState {
 			depth: Some(resx.backdepth()),
 		});
 
-		self.draw_field(g, resx, camera, time, false, vision_clip);
+		self.draw_field(g, resx, camera, time, FieldPass::scene(environment_effects), vision_clip);
 		self.draw_effects(g, resx, camera, time, vision_clip);
 
 		g.end();
 	}
-	pub fn draw_field(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, shadow: bool, vision_clip: Option<(Vec2f, f32)>) {
+	pub(crate) fn draw_field(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, pass: FieldPass, vision_clip: Option<(Vec2f, f32)>) {
+		let shadow = pass == FieldPass::Shadow;
 		let mut cv = shade::im::DrawBuilder::<render::Vertex, render::Uniform>::new();
 		cv.depth_test = Some(shade::Compare::LessEqual);
 		cv.cull_mode = Some(shade::CullMode::CW);
@@ -120,9 +121,8 @@ impl RenderState {
 				cv.uniform.environment_uv_scale = uv_scale;
 			}
 		}
-		let frame = (time * 8.0) as i32 as u16;
 		render::draw_terrain(g, &mut cv, camera, resx, Vec2(self.field.width, self.field.height),
-			|pos| self.field.get_terrain(pos), |terrain| ((self.tiles)(terrain), frame), shadow, time);
+			|pos| self.field.get_terrain(pos), |terrain, frame| ((self.tiles)(terrain), frame), pass, time);
 		render::draw_objects(&mut cv, camera, self, resx);
 		cv.draw(g);
 	}

@@ -156,7 +156,8 @@ impl FxEditState {
 		cv.uniform.shadow_tint = Vec3::dup(1.0);
 
 		render::draw_terrain(g, &mut cv, camera, resx, Vec2(self.edit.width, self.edit.height),
-			|pos| self.edit.get_terrain(pos), |terrain| ((self.tiles)(terrain), terrain_frame(self.time, terrain)), false, self.time);
+			|pos| self.edit.get_terrain(pos), |terrain, frame| ((self.tiles)(terrain), terrain_frame(terrain, frame)),
+			render::FieldPass::scene(resx.environment_effects_default), self.time);
 		self.draw_terrain_overlays(&mut cv, resx, camera);
 		cv.draw(g);
 
@@ -246,7 +247,7 @@ fn anim_seq_frame(time: f64, frame_rate: f32, frame_count: u16) -> u16 {
 	}
 }
 
-fn terrain_frame(time: f64, terrain: chipty::Terrain) -> u16 {
+fn terrain_frame(terrain: chipty::Terrain, frame: u16) -> u16 {
 	match terrain {
 		chipty::Terrain::Exit |
 		chipty::Terrain::Water |
@@ -258,7 +259,7 @@ fn terrain_frame(time: f64, terrain: chipty::Terrain) -> u16 {
 		chipty::Terrain::ForceS |
 		chipty::Terrain::ForceE |
 		chipty::Terrain::ForceW |
-		chipty::Terrain::ForceRandom => anim_loop_frame(time, 8.0),
+		chipty::Terrain::ForceRandom => frame,
 		_ => 0,
 	}
 }

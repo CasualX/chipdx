@@ -74,7 +74,7 @@ pub struct OptionsDto {
 	#[serde(default)]
 	pub zoom_mode: ZoomMode,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
-	pub environment_lighting: Option<bool>,
+	pub environment_effects: Option<bool>,
 	#[serde(default = "default_true")]
 	pub assist_mode: bool,
 	#[serde(default)]
@@ -93,7 +93,7 @@ impl Default for OptionsDto {
 			developer_mode: false,
 			perspective: true,
 			zoom_mode: ZoomMode::default(),
-			environment_lighting: None,
+			environment_effects: None,
 			assist_mode: true,
 			step_mode: false,
 			auto_save_replay: false,
