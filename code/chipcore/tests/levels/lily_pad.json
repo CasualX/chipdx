@@ -1,6 +1,6 @@
 {
   "name": "Lily Pads",
-  "hint": "Watch the tank, ball and glider above. Push both blocks out to reach the chips, then cross the pads below.",
+  "hint": "Watch the tank, ball, glider and fireball above. Push both blocks out to reach the chips, then cross the pads below.",
   "required_chips": 2,
   "map": {
     "width": 11,
@@ -8,10 +8,10 @@
     "legend": ["Wall","Floor","Water","LilyPad","Hint","Exit"],
     "data": [
       0,0,0,0,0,0,0,0,0,0,0,
-      0,2,0,1,0,1,0,2,0,2,0,
-      0,2,0,3,0,3,0,3,0,2,0,
-      0,2,0,1,0,1,0,2,0,2,0,
-      0,2,0,1,0,1,0,2,0,2,0,
+      0,2,0,1,0,1,0,2,0,1,0,
+      0,2,0,3,0,3,0,3,0,3,0,
+      0,2,0,1,0,1,0,2,0,1,0,
+      0,2,0,1,0,1,0,2,0,1,0,
       0,0,0,0,0,4,0,0,0,0,0,
       0,1,3,1,1,1,1,1,3,1,0,
       0,2,2,0,0,1,0,0,2,2,0,
@@ -31,7 +31,8 @@
     {"kind":"Socket","pos":[5,10]},
     {"kind":"Tank","pos":[3,4],"face_dir":"Up"},
     {"kind":"PinkBall","pos":[5,4],"face_dir":"Up"},
-    {"kind":"Glider","pos":[7,4],"face_dir":"Up"}
+    {"kind":"Glider","pos":[7,4],"face_dir":"Up"},
+    {"kind":"FireBall","pos":[9,4],"face_dir":"Up"}
   ],
   "replays": [
     {"level_name":"Lily Pads","realtime":5.9,"ticks":354,"steps":23,"bonks":0,"seed":"123456789abcdef0","inputs":"eNpjZEQABgoACxJgIhFw0AwQ7wYWHIB4X+MCAOHEBLE="}

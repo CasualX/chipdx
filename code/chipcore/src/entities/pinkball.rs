@@ -36,6 +36,8 @@ fn action_phase(s: &mut GameState, _phase: &mut ActionPhase, ent: &mut Entity) {
 }
 
 fn terrain_phase(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity) {
+	break_lily_pad_behind(s, ent);
+
 	let terrain = s.field.get_terrain(ent.pos);
 
 	if matches!(terrain, Terrain::BearTrap) {

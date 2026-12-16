@@ -34,6 +34,8 @@ fn action_phase(s: &mut GameState, _phase: &mut ActionPhase, ent: &mut Entity) {
 }
 
 fn terrain_phase(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity) {
+	break_lily_pad_behind(s, ent);
+
 	let terrain = s.field.get_terrain(ent.pos);
 
 	if matches!(terrain, Terrain::BearTrap) {
@@ -42,7 +44,8 @@ fn terrain_phase(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity) 
 
 	if ent.has_moved(s.time) {
 		match terrain {
-			Terrain::Water => {
+			Terrain::Water | Terrain::LilyPad => {
+				s.set_terrain(ent.pos, Terrain::Water);
 				s.events.fire(GameEvent::WaterSplash { pos: ent.pos });
 				ent.flags |= EF_REMOVE;
 			}

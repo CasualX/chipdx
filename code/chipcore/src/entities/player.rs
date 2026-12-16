@@ -215,6 +215,8 @@ fn action_phase(s: &mut GameState, _phase: &mut ActionPhase, ent: &mut Entity) {
 }
 
 fn terrain_phase(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity) {
+	break_lily_pad_behind(s, ent);
+
 	if let Some(step_dir) = ent.step_dir {
 		let from_pos = ent.pos - step_dir.to_vec();
 		// HACK: Avoid triggering the recessed wall on the first step

@@ -49,7 +49,7 @@ fn blocks_sink_on_entry() {
 }
 
 #[test]
-fn pads_under_a_tank_ball_and_glider() {
+fn pads_under_a_tank_ball_glider_and_fireball() {
 	let mut game = level();
 	// Creatures wait one step, then advance two tiles onto the pads.
 	for _ in 0..3 {
@@ -57,14 +57,16 @@ fn pads_under_a_tank_ball_and_glider() {
 	}
 	assert_eq!(game.field.get_terrain(Vec2i(3, 2)), Terrain::Water);
 	assert!(!game.ents.iter().any(|e| e.kind == EntityKind::Tank));
-	for x in [5, 7] {
+	for x in [5, 7, 9] {
 		assert_eq!(game.field.get_terrain(Vec2i(x, 2)), Terrain::LilyPad);
 		assert_eq!(game.qt.count_at(Vec2i(x, 2)), 1);
 	}
 
 	step(&mut game, Input::NEUTRAL);
 	assert_eq!(game.field.get_terrain(Vec2i(5, 2)), Terrain::Water);
-	assert_eq!(game.field.get_terrain(Vec2i(7, 2)), Terrain::LilyPad);
 	assert_eq!(game.qt.count_at(Vec2i(5, 1)), 1);
-	assert_eq!(game.qt.count_at(Vec2i(7, 1)), 1);
+	for x in [7, 9] {
+		assert_eq!(game.field.get_terrain(Vec2i(x, 2)), Terrain::LilyPad);
+		assert_eq!(game.qt.count_at(Vec2i(x, 1)), 1);
+	}
 }

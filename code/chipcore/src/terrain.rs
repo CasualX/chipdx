@@ -7,6 +7,17 @@ pub struct TerrainPhase {
 	pub spawns: Vec<EntityArgs>,
 }
 
+pub fn break_lily_pad_behind(s: &mut GameState, ent: &Entity) {
+	if !ent.has_moved(s.time) {
+		return;
+	}
+	let Some(step_dir) = ent.step_dir else { return };
+	let from_pos = ent.pos - step_dir.to_vec();
+	if s.field.get_terrain(from_pos) == Terrain::LilyPad {
+		s.set_terrain(from_pos, Terrain::Water);
+	}
+}
+
 pub fn bear_trap(s: &mut GameState, ent: &mut Entity) {
 	if matches!(s.get_trap_state(ent.pos), TrapState::Active) {
 		// Notify only if the entity is newly trapped

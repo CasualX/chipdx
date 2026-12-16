@@ -164,7 +164,7 @@ pub fn entity_step(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 		}
 	}
 
-	if ent.kind != chipty::EntityKind::Glider && fx.game.field.get_terrain(ent.pos) == chipty::Terrain::LilyPad {
+	if fx.game.field.get_terrain(ent.pos) == chipty::Terrain::LilyPad && !matches!(ent.kind, chipty::EntityKind::Glider | chipty::EntityKind::FireBall) {
 		dip_lily_pad(fx, ent.pos);
 	}
 }
