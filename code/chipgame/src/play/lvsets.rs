@@ -35,15 +35,16 @@ impl LevelSets {
 		&self.collection[self.selected as usize]
 	}
 	pub fn load(&mut self) {
-		load_levelsets(&mut self.collection);
+		load_levelsets(path::Path::new("levelsets"), &mut self.collection);
+		self.collection.sort_by(|a, b| a.name.cmp(&b.name));
 	}
 }
 
-fn load_levelsets(sets: &mut Vec<LevelSet>) {
-	let dir = match fs::read_dir("levelsets") {
+fn load_levelsets(root: &path::Path, sets: &mut Vec<LevelSet>) {
+	let dir = match fs::read_dir(root) {
 		Ok(dir) => dir,
 		Err(err) => {
-			eprintln!("Error reading levelsets directory: {}", err);
+			eprintln!("Error reading {}: {}", root.display(), err);
 			return;
 		}
 	};
@@ -52,13 +53,21 @@ fn load_levelsets(sets: &mut Vec<LevelSet>) {
 			Ok(entry) => {
 				let path = entry.path();
 				if path.is_dir() {
-					let fs = FileSystem::StdFs(path.clone());
-					let name = path.file_name().unwrap().to_string_lossy().into_owned();
-					load_levelset(&fs, name, sets);
+					if path.join("index.json").is_file() {
+						let name = entry.file_name().to_string_lossy().into_owned();
+						load_levelset(&FileSystem::StdFs(path), name, sets);
+					}
+					// Skip version control, public downloads and other marked working directories.
+					else if !path.is_symlink() && entry.file_name() != ".git" && !path.join(".levelsets-ignore").exists() {
+						load_levelsets(&path, sets);
+					}
 				}
-				// Check for packed files if no directory by that name exist
-				else if path.is_file() && !path.with_extension("").exists() {
+				else if path.is_file() {
 					let Some(ext) = path.extension() else { continue; };
+					// Only an unpacked levelset takes precedence over a same-named pack.
+					if path.with_extension("").join("index.json").is_file() {
+						continue;
+					}
 					if ext == "paks" {
 						let key_name = format!("chipgame_{}", path.file_stem().unwrap().to_string_lossy());
 						let key = match std::env::var(key_name) {
@@ -93,7 +102,6 @@ fn load_levelsets(sets: &mut Vec<LevelSet>) {
 			}
 		}
 	}
-	sets.sort_by(|a, b| a.name.cmp(&b.name));
 }
 
 pub fn load_levelset(fs: &FileSystem, name: String, sets: &mut Vec<LevelSet>) {

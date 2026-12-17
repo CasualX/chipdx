@@ -278,33 +278,19 @@ puzzle. Use PROMISING when the idea works but needs refinement or engine
 verification. Reserve ACCEPTED for a memorable, fair, space-efficient
 puzzle that meets its brief and has a verified win in the intended engine.
 
-## Optional reference for ChipDX and Pocket Wonders
+## Optional reference for ChipDX
 
-These conventions apply when targeting [ChipDX](https://github.com/CasualX/chipdx).
-The [level design tropes](https://github.com/CasualX/chipdx/blob/master/notes/tropes.md)
-offer more vocabulary. Check which features the target build supports.
+The [level design tropes](/notes/tropes.md) offer more vocabulary.
 
 - Inspect the classic 9×9 and wide 13×13 views. Use explicit hint line breaks
   and keep each line within 44 characters. Place the hint near the start,
   since a hint under Chip can stay hidden until the first move.
-- For a fixed camera, target an anchor entity with one `camera_triggers`
-  entry. Use `player_pos` with `[x, y]` for one tile or
-  `[x, y, width, height]` for a rectangle measured from its top left.
-  For a 15×15 board, `[0, 0, 15, 15]` covers every tile. Put local exceptions
-  first. The first matching trigger with a valid target wins.
-- Use [levelpreview](https://github.com/CasualX/chipdx/tree/master/code/scripts/levelpreview)
-  for normal and `--reveal` views. Use
-  [replaycheck](https://github.com/CasualX/chipdx/tree/master/code/scripts/replaycheck)
-  with the levelset and recordings directories. Match `level_name` exactly
-  to a unique title. Verify a passing match for each board. A skipped or
-  missing replay can escape a successful exit code. Completion requires
-  `GameOver(LevelComplete)`.
+- Use [levelpreview](/code/scripts/levelpreview) for normal and `--reveal` views.
+  Use [replaycheck](/code/scripts/replaycheck) with the levelset and recordings directories.
+  Match `level_name` exactly to a unique title. Verify a passing match for each board.
+  A skipped or missing replay can escape a successful exit code.
+  Completion requires `GameOver(LevelComplete)`.
 - [Pocket Wonders](https://github.com/CasualX/pocket-wonders) is an untimed,
   unlocked set for experienced players. Keep board JSON compact, store
   recordings separately and follow the set’s published build instructions.
   Check the playable export as well as the editable source.
-
-For examples, browse the [Pocket Wonders gallery](https://casualx.github.io/pocket-wonders/).
-*Lockstitch* couples reusable locks with one-use crossings. *Sandbar* uses
-six blocks in a 7×6 work area. *The Signalman* makes freight compete for a
-return route. *Four Winds* turns an early key pickup into a routing decision.

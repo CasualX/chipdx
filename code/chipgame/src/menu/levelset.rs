@@ -64,39 +64,33 @@ impl LevelSetMenu {
 		self.ntime += 1;
 
 		let mut pool = shade::im::DrawPool::new();
+		let rect = resx.viewport.cast();
 
 		if let Some(Some(splash)) = self.splash.get(self.selected) {
-			let cv = pool.get::<UiVertex, UiUniform>();
+			let cv = pool.get::<shade::d2::TexturedVertex, shade::d2::TexturedUniform>();
 			cv.blend_mode = shade::BlendMode::Alpha;
-			cv.shader = Some(resx.uishader.as_ref());
-
-			let rect = resx.viewport.cast();
+			cv.shader = Some(resx.shader2d_pixelart.as_ref());
 			cv.uniform.transform = Transform2f::ortho(rect);
 
 			let time = self.ntime as f64 / 60.0;
 			cv.uniform.texture = splash.get_frame(time).unwrap_or(&shade::DefaultTexture2D);
 
-			let ss = resx.viewport.size();
-			let color = [128, 128, 128, 255];
+			let color = Vec4(128, 128, 128, 255);
 			let sprite = shade::d2::Sprite {
-				bottom_left: UiVertex { pos: Vec2f(0.0, 0.0), uv: Vec2f(0.0, 1.0), color },
-				bottom_right: UiVertex { pos: Vec2f(ss.x as f32, 0.0), uv: Vec2f(1.0, 1.0), color },
-				top_left: UiVertex { pos: Vec2f(0.0, ss.y as f32), uv: Vec2f(0.0, 0.0), color },
-				top_right: UiVertex { pos: Vec2f(ss.x as f32, ss.y as f32), uv: Vec2f(1.0, 0.0), color },
+				bottom_left: shade::d2::TexturedTemplate { uv: Vec2f(0.0, 1.0), color },
+				bottom_right: shade::d2::TexturedTemplate { uv: Vec2f(1.0, 1.0), color },
+				top_left: shade::d2::TexturedTemplate { uv: Vec2f(0.0, 0.0), color },
+				top_right: shade::d2::TexturedTemplate { uv: Vec2f(1.0, 0.0), color },
 			};
-			let rc = Bounds2!(0.0, 0.0, ss.x as f32, ss.y as f32);
-			let height = splash.height as f32 * (ss.x as f32 / splash.width as f32);
-			let [_, rc, _] = draw::flexv(rc, None, layout::Justify::Center, &[layout::Unit::Fr(1.0), layout::Unit::Abs(height), layout::Unit::Fr(1.0)]);
-			// let [_, rc, _] = draw::flexh(rc, None, layout::Justify::Center, &[layout::Unit::Fr(1.0), layout::Unit::Abs(splash.width as f32), layout::Unit::Fr(1.0)]);
+			let height = splash.height as f32 * (rect.width() / splash.width as f32);
+			let [_, rc, _] = draw::flexv(rect, None, layout::Justify::Center, &[layout::Unit::Fr(1.0), layout::Unit::Abs(height), layout::Unit::Fr(1.0)]);
 			cv.sprite_rect(&sprite, &rc);
 		}
-
 
 		let buf = pool.get::<shade::d2::TextVertex, shade::d2::TextUniform>();
 		buf.blend_mode = shade::BlendMode::Alpha;
 		buf.shader = Some(&*resx.font.shader);
 
-		let rect = resx.viewport.cast();
 		buf.uniform.transform = Transform2f::ortho(rect);
 		buf.uniform.texture = &*resx.font.texture;
 
