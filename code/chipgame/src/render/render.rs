@@ -473,10 +473,7 @@ pub(crate) fn draw_terrain(
 				));
 				draw_floor(cv, floor, origin, -WATER_DEPTH, -WATER_DEPTH, [40, 194, 255, 255]);
 				vertices += 4;
-				for dir in bank_directions(pos, &terrain_at) {
-					draw_bank(cv, wall, origin, dir.cast());
-					vertices += 6;
-				}
+				vertices += draw_banks(cv, wall, origin, pos, &terrain_at);
 				surfaces.push(origin);
 			}
 			else {
@@ -594,14 +591,31 @@ fn ice_edges(pos: Vec2i, terrain_at: impl Fn(Vec2i) -> Terrain) -> [u8; 4] {
 }
 
 const WATER_DEPTH: f32 = 18.0;
+const BANK_WIDTH: f32 = 4.0;
+const BANK_RIM: [u8; 4] = [47, 105, 220, 255];
+const BANK_DEEP: [u8; 4] = [9, 29, 100, 255];
 
 fn is_water(terrain: Terrain) -> bool {
 	matches!(terrain, Terrain::Water | Terrain::LilyPad | Terrain::WaterHazard)
 }
 
-fn bank_directions(pos: Vec2i, terrain_at: impl Fn(Vec2i) -> Terrain) -> impl Iterator<Item = Vec2i> {
-	[-Vec2i::X, Vec2i::Y, Vec2i::X, -Vec2i::Y].into_iter()
-		.filter(move |&dir| !is_water(terrain_at(pos + dir)))
+fn draw_banks(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, wall: &SpriteUV, origin: Vec3f, pos: Vec2i, terrain_at: impl Fn(Vec2i) -> Terrain) -> usize {
+	let dirs = [-Vec2i::X, Vec2i::Y, Vec2i::X, -Vec2i::Y];
+	let water = dirs.map(|dir| is_water(terrain_at(pos + dir)));
+	let mut vertices = 0;
+	for (i, dir) in dirs.into_iter().enumerate() {
+		let next = (i + 1) % dirs.len();
+		if !water[i] {
+			draw_bank(cv, wall, origin, dir.cast());
+			vertices += 6;
+		}
+		// Two water neighbors leave a gap between their banks around a dry diagonal.
+		else if water[next] && !is_water(terrain_at(pos + dir + dirs[next])) {
+			draw_bank_corner(cv, wall, origin, dir.cast(), dirs[next].cast());
+			vertices += 6;
+		}
+	}
+	vertices
 }
 
 fn draw_bank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, wall: &SpriteUV, origin: Vec3f, dir: Vec2f) {
@@ -611,20 +625,39 @@ fn draw_bank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, wall: &SpriteUV, 
 	let a = center - along;
 	let b = center + along;
 	let down = Vec3(0.0, 0.0, -WATER_DEPTH);
-	let slope = down - dir.vec3(0.0) * 4.0;
-	let rim = [47, 105, 220, 255];
-	let deep = [9, 29, 100, 255];
+	let slope = down - dir.vec3(0.0) * BANK_WIDTH;
 
 	// Cap the ends where the bank stops in the middle of a pool.
 	let mut p = cv.begin(shade::PrimType::Triangles, 6, 4);
 	p.add_indices(&[0, 1, 2, 0, 2, 3, 0, 3, 4, 1, 5, 2]);
 	p.add_vertices(&[
-		Vertex { pos: a, uv: wall.top_left, color: rim },
-		Vertex { pos: b, uv: wall.top_right, color: rim },
-		Vertex { pos: b + slope, uv: wall.bottom_right, color: deep },
-		Vertex { pos: a + slope, uv: wall.bottom_left, color: deep },
-		Vertex { pos: a + down, uv: wall.bottom_left, color: deep },
-		Vertex { pos: b + down, uv: wall.bottom_right, color: deep },
+		Vertex { pos: a, uv: wall.top_left, color: BANK_RIM },
+		Vertex { pos: b, uv: wall.top_right, color: BANK_RIM },
+		Vertex { pos: b + slope, uv: wall.bottom_right, color: BANK_DEEP },
+		Vertex { pos: a + slope, uv: wall.bottom_left, color: BANK_DEEP },
+		Vertex { pos: a + down, uv: wall.bottom_left, color: BANK_DEEP },
+		Vertex { pos: b + down, uv: wall.bottom_right, color: BANK_DEEP },
+	]);
+}
+
+fn draw_bank_corner(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, wall: &SpriteUV, origin: Vec3f, dir: Vec2f, next: Vec2f) {
+	let corner = origin + ((Vec2f::dup(1.0) + dir + next) * (T_S * 0.5)).vec3(0.0);
+	let base = corner - Vec3f::Z * WATER_DEPTH;
+	let a = base - dir.vec3(0.0) * BANK_WIDTH;
+	let b = base - next.vec3(0.0) * BANK_WIDTH;
+	let tip = base - (dir + next).vec3(0.0) * BANK_WIDTH;
+
+	// Continue the texture from each bank's end up to the diagonal seam.
+	let u = (wall.bottom_right - wall.bottom_left) * (BANK_WIDTH / T_S);
+	let mut p = cv.begin(shade::PrimType::Triangles, 6, 2);
+	p.add_indices(&[0, 1, 2, 3, 4, 5]);
+	p.add_vertices(&[
+		Vertex { pos: corner, uv: wall.top_left, color: BANK_RIM },
+		Vertex { pos: a, uv: wall.bottom_left, color: BANK_DEEP },
+		Vertex { pos: tip, uv: wall.bottom_left + u, color: BANK_DEEP },
+		Vertex { pos: corner, uv: wall.top_right, color: BANK_RIM },
+		Vertex { pos: tip, uv: wall.bottom_right - u, color: BANK_DEEP },
+		Vertex { pos: b, uv: wall.bottom_right, color: BANK_DEEP },
 	]);
 }
 
