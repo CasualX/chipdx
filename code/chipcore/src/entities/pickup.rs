@@ -30,57 +30,6 @@ fn action_phase(s: &mut GameState, _phase: &mut ActionPhase, ent: &mut Entity) {
 	}
 
 	update_hidden_flag(s, ent);
-
-	if ps_check_new_pos(s, ent.pos) {
-		pickup_item(s, ent);
-	}
-}
-
-fn pickup_item(s: &mut GameState, ent: &mut Entity) {
-	ent.flags |= EF_REMOVE;
-
-	let (item, sound) = match ent.kind {
-		EntityKind::Chip => {
-			s.ps.chips += 1;
-			(ItemPickup::Chip, SoundFx::ICCollected)
-		},
-		EntityKind::BlueKey => {
-			s.ps.keys[KeyColor::Blue as usize] += 1;
-			(ItemPickup::BlueKey, SoundFx::KeyCollected)
-		},
-		EntityKind::RedKey => {
-			s.ps.keys[KeyColor::Red as usize] += 1;
-			(ItemPickup::RedKey, SoundFx::KeyCollected)
-		},
-		EntityKind::GreenKey => {
-			s.ps.keys[KeyColor::Green as usize] += 1;
-			(ItemPickup::GreenKey, SoundFx::KeyCollected)
-		},
-		EntityKind::YellowKey => {
-			s.ps.keys[KeyColor::Yellow as usize] += 1;
-			(ItemPickup::YellowKey, SoundFx::KeyCollected)
-		},
-		EntityKind::Flippers => {
-			s.ps.boots.give(Boots::FLIPPERS);
-			(ItemPickup::Flippers, SoundFx::BootCollected)
-		},
-		EntityKind::FireBoots => {
-			s.ps.boots.give(Boots::FIRE_BOOTS);
-			(ItemPickup::FireBoots, SoundFx::BootCollected)
-		},
-		EntityKind::IceSkates => {
-			s.ps.boots.give(Boots::ICE_SKATES);
-			(ItemPickup::IceSkates, SoundFx::BootCollected)
-		},
-		EntityKind::SuctionBoots => {
-			s.ps.boots.give(Boots::SUCTION_BOOTS);
-			(ItemPickup::SuctionBoots, SoundFx::BootCollected)
-		},
-		_ => return,
-	};
-
-	s.events.fire(GameEvent::ItemPickup { entity: ent.handle, item });
-	s.events.fire(GameEvent::SoundFx { sound });
 }
 
 fn terrain_phase(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity) {

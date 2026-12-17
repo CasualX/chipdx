@@ -189,6 +189,14 @@ fn bump(s: &mut GameState, ent: &mut Entity, dir: Compass) {
 fn action_phase(s: &mut GameState, _phase: &mut ActionPhase, ent: &mut Entity) {
 	update_hidden_flag(s, ent);
 
+	// Force floors can deliver items to a stationary player, even during a bump.
+	for ehandle in s.qt.get(ent.pos) {
+		let Some(other) = s.ents.get_mut(ehandle) else { continue };
+		if ent.has_moved(s.time) || other.has_moved(s.time) {
+			pickup_item(&mut s.ps, &mut s.events, other);
+		}
+	}
+
 	let activity = match s.field.get_terrain(ent.pos) {
 		Terrain::Water => {
 			PlayerActivity::Swimming
@@ -212,6 +220,56 @@ fn action_phase(s: &mut GameState, _phase: &mut ActionPhase, ent: &mut Entity) {
 		_ => PlayerActivity::Walking,
 	};
 	ps_activity(s, ent.handle, activity);
+}
+
+fn pickup_item(ps: &mut PlayerState, events: &mut Events, other: &mut Entity) {
+	if other.flags & EF_REMOVE != 0 {
+		return;
+	}
+
+	let (item, sound) = match other.kind {
+		EntityKind::Chip => {
+			ps.chips += 1;
+			(ItemPickup::Chip, SoundFx::ICCollected)
+		},
+		EntityKind::BlueKey => {
+			ps.keys[KeyColor::Blue as usize] += 1;
+			(ItemPickup::BlueKey, SoundFx::KeyCollected)
+		},
+		EntityKind::RedKey => {
+			ps.keys[KeyColor::Red as usize] += 1;
+			(ItemPickup::RedKey, SoundFx::KeyCollected)
+		},
+		EntityKind::GreenKey => {
+			ps.keys[KeyColor::Green as usize] += 1;
+			(ItemPickup::GreenKey, SoundFx::KeyCollected)
+		},
+		EntityKind::YellowKey => {
+			ps.keys[KeyColor::Yellow as usize] += 1;
+			(ItemPickup::YellowKey, SoundFx::KeyCollected)
+		},
+		EntityKind::Flippers => {
+			ps.boots.give(Boots::FLIPPERS);
+			(ItemPickup::Flippers, SoundFx::BootCollected)
+		},
+		EntityKind::FireBoots => {
+			ps.boots.give(Boots::FIRE_BOOTS);
+			(ItemPickup::FireBoots, SoundFx::BootCollected)
+		},
+		EntityKind::IceSkates => {
+			ps.boots.give(Boots::ICE_SKATES);
+			(ItemPickup::IceSkates, SoundFx::BootCollected)
+		},
+		EntityKind::SuctionBoots => {
+			ps.boots.give(Boots::SUCTION_BOOTS);
+			(ItemPickup::SuctionBoots, SoundFx::BootCollected)
+		},
+		_ => return,
+	};
+
+	other.flags |= EF_REMOVE;
+	events.fire(GameEvent::ItemPickup { entity: other.handle, item });
+	events.fire(GameEvent::SoundFx { sound });
 }
 
 fn terrain_phase(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity) {
