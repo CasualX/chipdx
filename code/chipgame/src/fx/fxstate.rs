@@ -253,7 +253,7 @@ impl FxState {
 				&chipcore::GameEvent::GameOver { reason } => handlers::game_over(self, reason),
 				&chipcore::GameEvent::SoundFx { sound } => self.events.push(FxEvent::PlaySound(sound)),
 				&chipcore::GameEvent::BombExplode { pos } => handlers::bomb_explode(self, pos),
-				&chipcore::GameEvent::WaterSplash { pos } => handlers::effect(self, pos, render::EffectType::Splash),
+				&chipcore::GameEvent::WaterSplash { pos } => handlers::water_splash(self, pos),
 				_ => {}
 			}
 		}

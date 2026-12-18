@@ -295,7 +295,7 @@ fn draw_portal(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV,
 	});
 }
 
-fn draw_directional_mesh(
+fn draw_sprite_mesh(
 	cv: &mut shade::im::DrawBuilder<Vertex, Uniform>,
 	spr: &SpriteUV,
 	pos: Vec3f,
@@ -352,7 +352,7 @@ fn draw_tank(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, p
 		(Vec2f(spr.width - s, 0.0), tall),
 	];
 
-	draw_directional_mesh(cv, spr, pos, face_dir, color, &points, &[
+	draw_sprite_mesh(cv, spr, pos, face_dir, color, &points, &[
 		0, 1, 4, 4, 1, 5,
 		1, 2, 5, 5, 2, 6,
 		2, 3, 6, 6, 3, 7,
@@ -373,9 +373,31 @@ fn draw_glider(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV,
 		(Vec2f(spr.width, 0.0), base),
 		(Vec2f(spr.width, spr.height), base),
 	];
-	draw_directional_mesh(cv, spr, pos, face_dir, color, &points, &[
+	draw_sprite_mesh(cv, spr, pos, face_dir, color, &points, &[
 		0, 1, 2, 1, 3, 2,
 		2, 3, 5, 2, 5, 4,
+	]);
+}
+
+fn draw_socket(cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, spr: &SpriteUV, pos: Vec3f, color: [u8; 4]) {
+	// Continue the slopes into the transparent margin so filtering preserves the outline.
+	// The sprite starts at (5, 5), two units up, and cuts the hole out of the flat rim.
+	let points = [
+		(Vec2f(3.0, 3.0), 0.0),
+		(Vec2f(3.0, 29.0), 0.0),
+		(Vec2f(29.0, 29.0), 0.0),
+		(Vec2f(29.0, 3.0), 0.0),
+		(Vec2f(11.0, 11.0), 8.0),
+		(Vec2f(11.0, 21.0), 8.0),
+		(Vec2f(21.0, 21.0), 8.0),
+		(Vec2f(21.0, 11.0), 8.0),
+	];
+	draw_sprite_mesh(cv, spr, pos, None, color, &points, &[
+		0, 1, 4, 4, 1, 5,
+		1, 2, 5, 5, 2, 6,
+		2, 3, 6, 6, 3, 7,
+		3, 0, 7, 7, 0, 4,
+		4, 5, 6, 4, 6, 7,
 	]);
 }
 
@@ -415,6 +437,7 @@ pub fn draw(
 		chipty::ModelId::FloorSprite => draw_floor(cv, &spr, pos, 1.0, 1.0, color),
 		chipty::ModelId::Tank => draw_tank(cv, &spr, pos, face_dir, color),
 		chipty::ModelId::Glider => draw_glider(cv, &spr, pos, face_dir, color),
+		chipty::ModelId::Socket => draw_socket(cv, &spr, pos, color),
 	}
 }
 
@@ -506,12 +529,7 @@ pub(crate) fn draw_terrain(
 		cv.uniform.ice_shine = Vec2(offset.floor().rem_euclid(period as f64) as f32, period);
 		for (pos, sprite) in ice {
 			let origin = (pos.cast::<f32>() * T_S).vec3(0.0);
-			let mut spr = sprite_uv(&resx.sprites_atlas, sprite, 0);
-			// Turn some plain tiles halfway around to vary the scratches without changing their slope.
-			if sprite == SpriteId::Ice && (pos.x * 3 + pos.y * 5) % 7 < 3 {
-				std::mem::swap(&mut spr.top_left, &mut spr.bottom_right);
-				std::mem::swap(&mut spr.top_right, &mut spr.bottom_left);
-			}
+			let spr = sprite_uv(&resx.sprites_atlas, sprite, 0);
 			draw_floor(cv, &spr, origin, 0.0, 0.0, ice_edges(pos, &terrain_at));
 			vertices += 4;
 			flush_if_needed(g, cv, &mut vertices);
@@ -590,7 +608,7 @@ fn ice_edges(pos: Vec2i, terrain_at: impl Fn(Vec2i) -> Terrain) -> [u8; 4] {
 	})
 }
 
-const WATER_DEPTH: f32 = 18.0;
+pub(crate) const WATER_DEPTH: f32 = 18.0;
 const BANK_WIDTH: f32 = 4.0;
 const BANK_RIM: [u8; 4] = [47, 105, 220, 255];
 const BANK_DEEP: [u8; 4] = [9, 29, 100, 255];

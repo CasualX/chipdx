@@ -66,7 +66,7 @@ vec4 sample_pixelart(sampler2D tex, vec2 uv) {
 
 vec3 shade_ice(vec3 sprite, vec4 edges) {
 	const float ICE_EFFECT_STRENGTH = 0.25;
-	const vec3 BASE_ICE = vec3(0.20, 0.67, 0.99);
+	const vec3 BASE_ICE = vec3(0.0, 1.0, 1.0);
 
 	// Recolor the cyan, teal and white pixels while preserving the gray corner rails.
 	float ice = max(smoothstep(0.0, 0.21, sprite.g - sprite.r), smoothstep(0.54, 1.0, sprite.g));
@@ -79,21 +79,22 @@ vec3 shade_ice(vec3 sprite, vec4 edges) {
 	// Break up the reflection into narrow and wide pixel bands.
 	float band = mod(pixel.x + pixel.y - u_ice_shine.x, u_ice_shine.y);
 	vec3 frost = BASE_ICE;
-	if (band < 4.0) frost = vec3(0.57, 0.93, 1.0);
-	else if (band < 18.0) frost = vec3(0.38, 0.83, 1.0);
-	else if (band < 23.0) frost = vec3(0.29, 0.76, 1.0);
-	else if (band < 25.0) frost = vec3(0.61, 0.94, 1.0);
-	else if (band > 98.0) frost = vec3(0.14, 0.54, 0.92);
-	else if (band > 70.0 && band < 78.0) frost = vec3(0.29, 0.76, 1.0);
+	if (band < 4.0) frost = vec3(0.32, 1.0, 1.0);
+	else if (band < 18.0) frost = vec3(0.12, 1.0, 1.0);
+	else if (band < 23.0) frost = vec3(0.04, 1.0, 1.0);
+	else if (band < 25.0) frost = vec3(0.38, 1.0, 1.0);
+	else if (band > 98.0) frost = vec3(0.0, 0.72, 0.72);
+	else if (band > 70.0 && band < 78.0) frost = vec3(0.04, 1.0, 1.0);
 
 	if (light_side < 1.0) frost = vec3(0.94, 1.0, 1.0);
-	else if (light_side < 2.0) frost = vec3(0.52, 0.92, 1.0);
-	else if (dark_side < 1.0) frost = vec3(0.03, 0.16, 0.46);
-	else if (dark_side < 2.0) frost = vec3(0.07, 0.37, 0.80);
+	else if (light_side < 2.0) frost = vec3(0.32, 1.0, 1.0);
+	else if (dark_side < 1.0) frost = vec3(0.0, 0.16, 0.16);
+	else if (dark_side < 2.0) frost = vec3(0.0, 0.48, 0.48);
 	frost = mix(BASE_ICE, frost, ICE_EFFECT_STRENGTH);
 
-	frost *= mix(vec3(0.46, 0.64, 0.86), vec3(1.0), sprite.g);
-	frost = mix(frost, vec3(1.0), 0.42 * sprite.r);
+	// Keep the MS sprite's teal scratches and white highlights on the cyan sheet.
+	frost *= sprite.g;
+	frost = mix(frost, vec3(1.0), sprite.r);
 
 	// A fixed spot on each tile catches the light as the reflection passes.
 	vec2 cell = floor(pixel / 32.0);

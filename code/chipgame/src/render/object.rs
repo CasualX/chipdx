@@ -7,6 +7,13 @@ pub struct Animation {
 }
 
 impl Animation {
+	pub fn move_step_mut(&mut self) -> Option<&mut MoveStep> {
+		self.anims.iter_mut().find_map(|anim| match anim {
+			AnimState::MoveStep(step) => Some(step),
+			_ => None,
+		})
+	}
+
 	pub fn update(&mut self, obj: &mut ObjectData, ctx: &UpdateCtx) -> bool {
 		self.anims.retain_mut(|anim| anim.animate(obj, ctx));
 		!(self.unalive_after_anim && self.anims.is_empty())

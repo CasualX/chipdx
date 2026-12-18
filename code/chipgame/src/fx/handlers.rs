@@ -3,7 +3,6 @@ use super::*;
 fn ent_pos(kind: chipty::EntityKind, pos: Vec2i) -> Vec3f {
 	// Give sprites an offset based on their priority
 	let z = match kind {
-		chipty::EntityKind::Socket => 2.0,
 		chipty::EntityKind::Thief => 1.0,
 		_ => 0.0,
 	};
@@ -92,6 +91,11 @@ pub fn entity_removed(fx: &mut FxState, ehandle: chipcore::EntityHandle, kind: c
 	let Some(obj_handle) = fx.game_objects.remove(&ehandle) else { return };
 	let Some(obj) = fx.render.objects.get_mut(obj_handle) else { return };
 
+	// A drowning pickup or bomb already has its final animation.
+	if obj.anim.unalive_after_anim {
+		return;
+	}
+
 	// Object rises, fades and is removed
 	let rises = matches!(kind, chipty::EntityKind::Chip
 		| chipty::EntityKind::BlueKey | chipty::EntityKind::RedKey | chipty::EntityKind::GreenKey | chipty::EntityKind::YellowKey
@@ -144,6 +148,7 @@ pub fn entity_step(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 		move_time: fx.time,
 		duration: ent.step_spd as f32 / chipcore::FPS as f32,
 		jump_height,
+		sink_depth: 0.0,
 		sprite_after: None,
 	}));
 	obj.anim.anims.push(render::AnimState::AnimSeq(render::SpriteAnimSeq {
@@ -207,7 +212,12 @@ pub fn player_game_over(fx: &mut FxState, ehandle: chipcore::EntityHandle, reaso
 	// Update the player sprite
 	let sprite = match reason {
 		chipcore::GameOverReason::LevelComplete => chipty::SpriteId::PlayerCheer,
-		chipcore::GameOverReason::Drowned => chipty::SpriteId::WaterSplash,
+		chipcore::GameOverReason::Drowned => {
+			// Drowning is confirmed at the end of the player's step, even if the
+			// movement animation has already finished.
+			sink_in_place(obj, ent, fx.time, DROWN_DEPTH, Some(chipty::SpriteId::WaterSplash));
+			return;
+		}
 		chipcore::GameOverReason::Burned => chipty::SpriteId::PlayerBurned,
 		chipcore::GameOverReason::Bombed => chipty::SpriteId::PlayerBurned,
 		chipcore::GameOverReason::Collided => chipty::SpriteId::PlayerBurned,
@@ -217,7 +227,7 @@ pub fn player_game_over(fx: &mut FxState, ehandle: chipcore::EntityHandle, reaso
 	};
 
 	// If Step animation is playing, set it as the sprite update field
-	if let Some(move_step) = obj.anim.anims.iter_mut().find_map(|anim| match anim { render::AnimState::MoveStep(move_step) => Some(move_step), _ => None }) {
+	if let Some(move_step) = obj.anim.move_step_mut() {
 		move_step.sprite_after = Some(sprite);
 	}
 	else {
@@ -286,6 +296,49 @@ pub fn entity_hidden(fx: &mut FxState, ehandle: chipcore::EntityHandle, hidden: 
 	}
 
 	obj.data.depth_test = !hidden;
+}
+
+// Clear the tallest model even when the water basin is visible.
+const SINK_DEPTH: f32 = 21.0;
+const DROWN_DEPTH: f32 = SINK_DEPTH + render::WATER_DEPTH;
+
+fn sink_in_place(obj: &mut render::Object, ent: &chipcore::Entity, time: f64, depth: f32, sprite_after: Option<chipty::SpriteId>) {
+	obj.anim.anims.clear();
+	obj.anim.anims.push(render::AnimState::MoveStep(render::MoveStep {
+		start_pos: obj.data.pos,
+		end_pos: ent_pos(ent.kind, ent.pos),
+		move_time: time,
+		duration: ent.step_spd as f32 / chipcore::FPS as f32,
+		jump_height: 0.0,
+		sink_depth: depth,
+		sprite_after,
+	}));
+}
+
+pub fn water_splash(fx: &mut FxState, pos: Vec2i) {
+	effect(fx, pos, render::EffectType::Splash);
+	// Blocks that filled the pool only need to sink below the new floor.
+	let depth = match fx.game.field.get_terrain(pos) {
+		chipty::Terrain::Dirt | chipty::Terrain::Ice => SINK_DEPTH,
+		_ => DROWN_DEPTH,
+	};
+	for entity in fx.game.qt.get(pos) {
+		let Some(ent) = fx.game.ents.get(entity) else { continue };
+		// Swimmers splash too. Only sink entities removed on the step into this tile.
+		if ent.flags & chipcore::EF_REMOVE == 0 || !ent.has_moved(fx.game.time - 1) {
+			continue;
+		}
+		let Some(&handle) = fx.game_objects.get(&entity) else { continue };
+		let Some(obj) = fx.render.objects.get_mut(handle) else { continue };
+		obj.anim.unalive_after_anim = true;
+		if let Some(step) = obj.anim.move_step_mut() {
+			step.sink_depth = depth;
+		}
+		else {
+			// A clone can finish its move before the next simulation tick.
+			sink_in_place(obj, ent, fx.time, depth, None);
+		}
+	}
 }
 
 pub fn terrain_updated(fx: &mut FxState, pos: Vec2i, old: chipty::Terrain, new: chipty::Terrain) {
@@ -384,6 +437,7 @@ fn model_for_kind(kind: chipty::EntityKind) -> chipty::ModelId {
 		chipty::EntityKind::IceBlock => chipty::ModelId::Wall,
 		chipty::EntityKind::Tank => chipty::ModelId::Tank,
 		chipty::EntityKind::Glider => chipty::ModelId::Glider,
+		chipty::EntityKind::Socket => chipty::ModelId::Socket,
 		chipty::EntityKind::Bug => chipty::ModelId::FlatSprite,
 		chipty::EntityKind::Blob => chipty::ModelId::ReallyFlatSprite,
 		chipty::EntityKind::Paramecium => chipty::ModelId::ReallyFlatSprite,
@@ -853,6 +907,7 @@ fn dip_lily_pad(fx: &mut FxState, pos: Vec2i) {
 		move_time: fx.time,
 		duration: 0.16,
 		jump_height: 0.0,
+		sink_depth: 0.0,
 		sprite_after: None,
 	}));
 }

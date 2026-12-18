@@ -13,4 +13,5 @@ pub enum ModelId {
 	EndPortal,
 	Tank,
 	Glider,
+	Socket,
 }

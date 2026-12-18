@@ -7,24 +7,25 @@ pub struct MoveStep {
 	pub move_time: f64,
 	pub duration: f32,
 	pub jump_height: f32,
+	pub sink_depth: f32,
 	pub sprite_after: Option<chipty::SpriteId>,
 }
 
 impl MoveStep {
 	pub fn animate(&self, obj: &mut ObjectData, ctx: &UpdateCtx) -> bool {
-		if self.duration <= 0.0 {
-			obj.pos = self.end_pos;
-			return false;
-		}
 		let elapsed = (ctx.time - self.move_time) as f32;
-		let fraction = (elapsed / self.duration).clamp(0.0, 1.0);
+		let fraction = if self.duration <= 0.0 { 1.0 } else { (elapsed / self.duration).clamp(0.0, 1.0) };
 		let eased = 1.0 - (1.0 - fraction).powf(4.0);
 		obj.pos = self.start_pos.lerp(self.end_pos, eased);
 		obj.pos.z += self.jump_height * (4.0 * fraction * (1.0 - fraction));
+		// Accelerate downward as the horizontal movement eases to a stop.
+		obj.pos.z -= self.sink_depth * fraction * fraction;
 		if fraction < 1.0 {
 			return true;
 		}
 		if let Some(sprite) = self.sprite_after {
+			// The replacement sprite (e.g. the player's splash) stays at the surface.
+			obj.pos = self.end_pos;
 			obj.sprite = sprite;
 		}
 		return false;

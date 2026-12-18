@@ -280,7 +280,6 @@ fn entity_frame(time: f64, kind: chipty::EntityKind) -> u16 {
 
 fn entity_pos(args: &chipty::EntityArgs) -> Vec3f {
 	let base_z = match args.kind {
-		chipty::EntityKind::Socket => 2.0,
 		chipty::EntityKind::Thief => 1.0,
 		_ => 0.0,
 	};
@@ -293,6 +292,7 @@ fn model_for_entity_kind(kind: chipty::EntityKind) -> chipty::ModelId {
 		chipty::EntityKind::IceBlock => chipty::ModelId::Wall,
 		chipty::EntityKind::Tank => chipty::ModelId::Tank,
 		chipty::EntityKind::Glider => chipty::ModelId::Glider,
+		chipty::EntityKind::Socket => chipty::ModelId::Socket,
 		chipty::EntityKind::Bug => chipty::ModelId::FlatSprite,
 		chipty::EntityKind::Blob => chipty::ModelId::ReallyFlatSprite,
 		chipty::EntityKind::Paramecium => chipty::ModelId::ReallyFlatSprite,
