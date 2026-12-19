@@ -36,17 +36,18 @@ class AudioBank(context: Context) {
 		musicFiles[id] = writeAudioFile("music", id, relativePath, data)
 	}
 
-	fun playSound(id: Int) {
+	fun playSound(id: Int, volume: Float) {
 		val soundId = sounds[id] ?: return
-		soundPool.play(soundId, 1f, 1f, 1, 0, 1f)
+		soundPool.play(soundId, volume, volume, 1, 0, 1f)
 	}
 
-	fun playMusic(id: Int) {
+	fun playMusic(id: Int, volume: Float) {
 		if (id < 0) {
 			stopMusic()
 			return
 		}
 		if (activeMusicId == id) {
+			mediaPlayer?.setVolume(volume, volume)
 			return
 		}
 		val file = musicFiles[id] ?: return
@@ -54,7 +55,7 @@ class AudioBank(context: Context) {
 		mediaPlayer = MediaPlayer().apply {
 			setDataSource(file.absolutePath)
 			isLooping = true
-			setVolume(0.375f, 0.375f)
+			setVolume(volume, volume)
 			prepare()
 			start()
 		}

@@ -14,16 +14,16 @@ paks::static_bundle!(CCLP3_PAK = concat!(env!("OUT_DIR"), "/levelsets/cclp3.paks
 paks::static_bundle!(CCLP4_PAK = concat!(env!("OUT_DIR"), "/levelsets/cclp4.paks"));
 paks::static_bundle!(CCLP5_PAK = concat!(env!("OUT_DIR"), "/levelsets/cclp5.paks"));
 
-fn play_sound(sound: chipty::SoundFx) {
+fn play_sound(sound: chipty::SoundFx, volume: f32) {
 	unsafe {
-		api::playSound(sound as i32);
+		api::playSound(sound as i32, volume);
 	}
 }
 
-fn play_music(music: Option<chipty::MusicId>) {
+fn play_music(music: Option<chipty::MusicId>, volume: f32) {
 	let id = music.map(|m| m as i32).unwrap_or(-1);
 	unsafe {
-		api::playMusic(id);
+		api::playMusic(id, volume);
 	}
 }
 

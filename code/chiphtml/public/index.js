@@ -868,7 +868,7 @@ window.chipGame = function chipGame() {
 				}
 			};
 
-			const playSound = (sound_id) => {
+			const playSound = (sound_id, volume = 1) => {
 				if (!this.prefs.audioEnabled) return;
 				const ctx = this.ensureAudioContext();
 				if (!ctx) return;
@@ -876,6 +876,7 @@ window.chipGame = function chipGame() {
 				if (!entry || !entry.buffer || ctx.state !== "running") return;
 				const source = ctx.createBufferSource();
 				source.buffer = entry.buffer;
+				entry.gain.gain.value = volume;
 				source.connect(entry.gain);
 				source.start(0);
 			};
@@ -893,7 +894,8 @@ window.chipGame = function chipGame() {
 				this.currentMusicKey = null;
 			};
 
-			const playMusic = (music_id) => {
+			let requestedMusicVolume = 0.375;
+			const playMusic = (music_id, volume = 0.375) => {
 				if (!this.prefs.audioEnabled) {
 					this.requestedMusicKey = null;
 					stopMusic();
@@ -908,8 +910,10 @@ window.chipGame = function chipGame() {
 					return;
 				}
 				this.requestedMusicKey = id;
-				if (this.currentMusicKey === id && this.musicSource) return;
+				requestedMusicVolume = volume;
 				const entry = this.musicBank.get(id);
+				if (entry) entry.gain.gain.value = volume;
+				if (this.currentMusicKey === id && this.musicSource) return;
 				if (!entry || !entry.buffer || ctx.state !== "running") {
 					if (this.currentMusicKey !== id) {
 						stopMusic();
@@ -933,7 +937,6 @@ window.chipGame = function chipGame() {
 				const copy = new Uint8Array(bytes);
 				ctx.decodeAudioData(copy.buffer).then((buffer) => {
 					const gain = ctx.createGain();
-					gain.gain.value = 1.0;
 					gain.connect(this.audioMasterGain ?? ctx.destination);
 					this.soundBank.set(sound_id | 0, { buffer, gain });
 				}).catch((err) => {
@@ -949,11 +952,10 @@ window.chipGame = function chipGame() {
 				ctx.decodeAudioData(copy.buffer).then((buffer) => {
 					const id = music_id | 0;
 					const gain = ctx.createGain();
-					gain.gain.value = 0.375;
 					gain.connect(this.audioMasterGain ?? ctx.destination);
 					this.musicBank.set(id, { buffer, gain });
 					if (this.requestedMusicKey === id && (!this.musicSource || this.currentMusicKey !== id)) {
-						playMusic(id);
+						playMusic(id, requestedMusicVolume);
 					}
 				}).catch((err) => {
 					console.warn("decodeAudioData failed", music_id, err);

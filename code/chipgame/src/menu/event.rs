@@ -27,8 +27,8 @@ pub enum MenuEvent {
 	EnterPassword { code: [u8; 4] },
 
 	// OptionsMenu Events
-	SetBackgroundMusic { value: bool },
-	SetSoundEffects { value: bool },
+	SetMusicVolume { value: u8 },
+	SetSoundVolume { value: u8 },
 	SetDeveloperMode { value: bool },
 	SetPerspective { value: bool },
 	SetZoomMode { value: chipty::ZoomMode },

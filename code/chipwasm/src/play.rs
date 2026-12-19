@@ -251,8 +251,8 @@ pub extern "C" fn thinkPlayInstance(instance: *mut PlayInstance, buttons: u8) {
 
 	for evt in &mem::replace(&mut instance.play.events, Vec::new()) {
 		match evt {
-			&chipgame::play::PlayEvent::PlaySound { sound } => play_sound(sound),
-			&chipgame::play::PlayEvent::PlayMusic { music } => play_music(music),
+			&chipgame::play::PlayEvent::PlaySound { sound, volume } => play_sound(sound, volume),
+			&chipgame::play::PlayEvent::PlayMusic { music, volume } => play_music(music, volume),
 			&chipgame::play::PlayEvent::SetTitle => set_title(&instance.play),
 			&chipgame::play::PlayEvent::Restart => instance.play.launch(&mut instance.graphics),
 			&chipgame::play::PlayEvent::Quit => quit_game(instance),

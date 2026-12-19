@@ -59,18 +59,18 @@ impl HostBridge {
 		});
 	}
 
-	fn play_sound(&self, sound: chipty::SoundFx) {
+	fn play_sound(&self, sound: chipty::SoundFx, volume: f32) {
 		let _ = self.with_env(|env, host| {
-			env.call_method(host, "playSound", "(I)V", &[JValue::Int(sound as jint)])
+			env.call_method(host, "playSound", "(IF)V", &[JValue::Int(sound as jint), JValue::Float(volume)])
 				.map_err(|err| err.to_string())?;
 			Ok(())
 		});
 	}
 
-	fn play_music(&self, music: Option<chipty::MusicId>) {
+	fn play_music(&self, music: Option<chipty::MusicId>, volume: f32) {
 		let id = music.map(|value| value as jint).unwrap_or(-1);
 		let _ = self.with_env(|env, host| {
-			env.call_method(host, "playMusic", "(I)V", &[JValue::Int(id)])
+			env.call_method(host, "playMusic", "(IF)V", &[JValue::Int(id), JValue::Float(volume)])
 				.map_err(|err| err.to_string())?;
 			Ok(())
 		});
@@ -299,11 +299,11 @@ impl Instance {
 		let Some(graphics) = self.graphics.as_mut() else { return };
 		for evt in mem::take(&mut self.play.events) {
 			match evt {
-				chipgame::play::PlayEvent::PlaySound { sound } => {
-					with_host(|host| host.play_sound(sound));
+				chipgame::play::PlayEvent::PlaySound { sound, volume } => {
+					with_host(|host| host.play_sound(sound, volume));
 				}
-				chipgame::play::PlayEvent::PlayMusic { music } => {
-					with_host(|host| host.play_music(music));
+				chipgame::play::PlayEvent::PlayMusic { music, volume } => {
+					with_host(|host| host.play_music(music, volume));
 				}
 				chipgame::play::PlayEvent::SetTitle => set_title(&self.play),
 				chipgame::play::PlayEvent::Restart => self.play.launch(graphics),

@@ -121,14 +121,14 @@ class MainActivity : Activity() {
 
 	@Keep
 	@Suppress("unused")
-	fun playSound(id: Int) {
-		audioBank.playSound(id)
+	fun playSound(id: Int, volume: Float) {
+		audioBank.playSound(id, volume)
 	}
 
 	@Keep
 	@Suppress("unused")
-	fun playMusic(id: Int) {
-		audioBank.playMusic(id)
+	fun playMusic(id: Int, volume: Float) {
+		audioBank.playMusic(id, volume)
 	}
 
 	@Keep

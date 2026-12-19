@@ -162,13 +162,30 @@ impl PlayState {
 		if self.lvsets.selected < 0 {
 			return;
 		}
-		self.save_data.options.background_music = !self.save_data.options.background_music;
+		let options = &mut self.save_data.options;
+		options.background_music = options.effective_music_volume() == 0;
+		if options.music_volume == 0 {
+			options.music_volume = u8::MAX;
+		}
+		if let Some(menu::Menu::Options(menu)) = self.menu.stack.last_mut() {
+			menu.options.background_music = options.background_music;
+			menu.options.music_volume = options.music_volume;
+		}
 		self.save_data.save(&self.lvsets.current());
 		self.play_music();
 	}
 
+	fn play_sound(&mut self, sound: chipty::SoundFx) {
+		let volume = self.save_data.options.effective_sound_volume();
+		if volume > 0 {
+			let volume = volume as f32 / u8::MAX as f32;
+			self.events.push(PlayEvent::PlaySound { sound, volume });
+		}
+	}
+
 	fn play_music(&mut self) {
-		let music = if !self.save_data.options.background_music {
+		let volume = self.save_data.options.effective_music_volume();
+		let music = if volume == 0 {
 			None
 		}
 		else if let Some(fx) = &self.fx {
@@ -182,7 +199,8 @@ impl PlayState {
 		else {
 			Some(chipty::MusicId::MenuMusic)
 		};
-		self.events.push(PlayEvent::PlayMusic { music });
+		let volume = 0.375 * volume as f32 / u8::MAX as f32;
+		self.events.push(PlayEvent::PlayMusic { music, volume });
 	}
 
 	pub fn sync(&mut self) {
@@ -321,16 +339,16 @@ impl PlayState {
 						fx.scout();
 					}
 				}
-				menu::MenuEvent::SetBackgroundMusic { value } => {
-					if self.save_data.options.background_music != value {
-						self.save_data.options.background_music = value;
+				menu::MenuEvent::SetMusicVolume { value } => {
+					if self.save_data.options.effective_music_volume() != value {
+						self.save_data.options.set_music_volume(value);
 						self.save_data.save(&self.lvsets.current());
 						self.play_music();
 					}
 				}
-				menu::MenuEvent::SetSoundEffects { value } => {
-					if self.save_data.options.sound_effects != value {
-						self.save_data.options.sound_effects = value;
+				menu::MenuEvent::SetSoundVolume { value } => {
+					if self.save_data.options.effective_sound_volume() != value {
+						self.save_data.options.set_sound_volume(value);
 						self.save_data.save(&self.lvsets.current());
 					}
 				}
@@ -389,16 +407,8 @@ impl PlayState {
 						self.save_data.save(&self.lvsets.current());
 					}
 				}
-				menu::MenuEvent::CursorMove => {
-					if self.save_data.options.sound_effects {
-						self.events.push(PlayEvent::PlaySound { sound: chipty::SoundFx::CursorMove });
-					}
-				}
-				menu::MenuEvent::CursorSelect => {
-					if self.save_data.options.sound_effects {
-						self.events.push(PlayEvent::PlaySound { sound: chipty::SoundFx::CursorSelect });
-					}
-				}
+				menu::MenuEvent::CursorMove => self.play_sound(chipty::SoundFx::CursorMove),
+				menu::MenuEvent::CursorSelect => self.play_sound(chipty::SoundFx::CursorSelect),
 				menu::MenuEvent::CloseMenu => {
 					self.menu.close_menu(self.fx.is_some());
 				}
@@ -437,7 +447,7 @@ impl PlayState {
 			for evt in events {
 				// eprintln!("FxEvent: {:?}", evt);
 				match evt {
-					fx::FxEvent::PlaySound(sound) => play_fx_play_sound(self, sound),
+					fx::FxEvent::PlaySound(sound) => self.play_sound(sound),
 					fx::FxEvent::ScoutMode => play_fx_scout(self),
 					fx::FxEvent::PauseGame => play_fx_pause(self),
 					fx::FxEvent::ResumePlay => play_fx_unpause(self),
@@ -499,12 +509,6 @@ impl PlayState {
 	}
 }
 
-fn play_fx_play_sound(this: &mut PlayState, sound: chipty::SoundFx) {
-	if this.save_data.options.sound_effects {
-		this.events.push(PlayEvent::PlaySound { sound });
-	}
-}
-
 fn play_fx_scout(this: &mut PlayState) {
 	let Some(_fx) = &mut this.fx else {
 		return
@@ -548,12 +552,6 @@ fn play_fx_level_complete(this: &mut PlayState) {
 	let high_score =
 		(time_high_score < 0 || scores.ticks < time_high_score) ||
 		(steps_high_score < 0 || scores.steps < steps_high_score);
-	if high_score {
-		if this.save_data.options.sound_effects {
-			this.events.push(PlayEvent::PlaySound { sound: chipty::SoundFx::GameWin });
-		}
-	}
-
 	// Update save data
 	this.save_data.complete_level(fx.level_number, Some(scores));
 	this.save_data.save(&this.lvsets.current());
@@ -576,6 +574,9 @@ fn play_fx_level_complete(this: &mut PlayState) {
 		steps_high_score,
 		..Default::default()
 	};
+	if high_score {
+		this.play_sound(chipty::SoundFx::GameWin);
+	}
 	this.menu.stack.push(menu::Menu::GameWin(menu));
 }
 

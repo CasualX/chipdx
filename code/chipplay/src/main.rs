@@ -257,7 +257,7 @@ fn main() {
 						PhysicalKey::Code(KeyCode::Backspace) => key_input.b = pressed,
 						PhysicalKey::Code(KeyCode::Enter) => key_input.start = pressed,
 						PhysicalKey::Code(KeyCode::ShiftLeft | KeyCode::ShiftRight) => key_input.select = pressed,
-						PhysicalKey::Code(KeyCode::KeyM) if pressed => {
+						PhysicalKey::Code(KeyCode::KeyM) if pressed && !event.repeat => {
 							state.toggle_music();
 						}
 						PhysicalKey::Code(KeyCode::KeyF) if pressed && !event.repeat => {
@@ -304,8 +304,8 @@ fn main() {
 
 						for evt in &mem::replace(&mut state.events, Vec::new()) {
 							match evt {
-								&chipgame::play::PlayEvent::PlaySound { sound } => ap.play_sound(sound),
-								&chipgame::play::PlayEvent::PlayMusic { music } => ap.play_music(music),
+								&chipgame::play::PlayEvent::PlaySound { sound, volume } => ap.play_sound(sound, volume),
+								&chipgame::play::PlayEvent::PlayMusic { music, volume } => ap.play_music(music, volume),
 								&chipgame::play::PlayEvent::SetTitle => app.set_title(&state),
 								&chipgame::play::PlayEvent::Restart => state.launch(&mut app.g),
 								&chipgame::play::PlayEvent::Quit => event_loop.exit(),

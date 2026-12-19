@@ -43,28 +43,29 @@ impl AudioPlayer {
 		let data = fs.read(path).expect("Failed to read music file");
 		wav.load_mem(&data).expect("Failed to load music");
 		wav.set_looping(true);
-		wav.set_volume(0.375);
 		self.music_tracks.insert(music, wav);
 	}
 
 	/// Plays a sound effect.
-	pub fn play_sound(&mut self, sound: chipty::SoundFx) {
+	pub fn play_sound(&mut self, sound: chipty::SoundFx, volume: f32) {
 		if let Some(wav) = self.sound_effects.get(&sound) {
-			self.instance.play(wav);
+			self.instance.play_ex(wav, volume, 0.0, false, soloud::Handle::PRIMARY);
 		}
 	}
 	/// Changes the currently playing music track.
-	pub fn play_music(&mut self, music: Option<chipty::MusicId>) {
-		if self.active_music.map(|(music, _)| music) != music {
-			if let Some((_, handle)) = self.active_music {
-				self.instance.stop(handle);
+	pub fn play_music(&mut self, music: Option<chipty::MusicId>, volume: f32) {
+		if let Some((current, handle)) = self.active_music {
+			if Some(current) == music {
+				self.instance.set_volume(handle, volume);
+				return;
 			}
+			self.instance.stop(handle);
 			self.active_music = None;
-			if let Some(music) = music {
-				if let Some(wav) = self.music_tracks.get(&music) {
-					let handle = self.instance.play(wav);
-					self.active_music = Some((music, handle));
-				}
+		}
+		if let Some(music) = music {
+			if let Some(wav) = self.music_tracks.get(&music) {
+				let handle = self.instance.play_ex(wav, volume, 0.0, false, soloud::Handle::PRIMARY);
+				self.active_music = Some((music, handle));
 			}
 		}
 	}

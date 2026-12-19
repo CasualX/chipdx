@@ -2,8 +2,8 @@
 #[link(wasm_import_module = "env")]
 extern "C" {
 	fn randomBytes(ptr: *mut u8, len: usize);
-	pub fn playSound(sound_id: i32);
-	pub fn playMusic(music_id: i32);
+	pub fn playSound(sound_id: i32, volume: f32);
+	pub fn playMusic(music_id: i32, volume: f32);
 	pub fn registerSound(sound_id: i32, data_ptr: *const u8, data_len: usize);
 	pub fn registerMusic(music_id: i32, data_ptr: *const u8, data_len: usize);
 	pub fn setTitle(title_ptr: *const u8, title_len: usize);

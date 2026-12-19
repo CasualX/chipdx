@@ -51,7 +51,7 @@ pub extern "C" fn thinkEditorInstance(instance: *mut EditorInstance) {
 
 	for evt in instance.editor.take_fx_events() {
 		match evt {
-			chipgame::fx::FxEvent::PlaySound(sound) => play_sound(sound),
+			chipgame::fx::FxEvent::PlaySound(sound) => play_sound(sound, 1.0),
 			chipgame::fx::FxEvent::LevelComplete => {
 				instance.editor.save_replay();
 				instance.editor.toggle_play();
@@ -64,7 +64,7 @@ pub extern "C" fn thinkEditorInstance(instance: *mut EditorInstance) {
 	let music = instance.editor.get_music(instance.music_enabled);
 	if music != instance.current_music {
 		instance.current_music = music;
-		play_music(music);
+		play_music(music, 0.375);
 	}
 }
 
