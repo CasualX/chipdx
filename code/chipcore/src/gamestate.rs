@@ -298,6 +298,10 @@ impl GameState {
 		if self.time < player.step_time + player.step_spd {
 			return true;
 		}
+		// Let the next movement phase read queued taps before pausing.
+		if self.ps.inbuf.has_unread_dir() {
+			return true;
+		}
 		// When the player is trapped
 		if player.is_trapped() {
 			return true;

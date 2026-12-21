@@ -40,6 +40,14 @@ impl InputBuffer {
 			|| (self.nmoves > 3 && self.moves[3].dir == dir)
 	}
 
+	/// A released tap can still be waiting behind a held direction.
+	pub fn has_unread_dir(&self) -> bool {
+		(self.nmoves > 0 && !self.moves[0].seen)
+			|| (self.nmoves > 1 && !self.moves[1].seen)
+			|| (self.nmoves > 2 && !self.moves[2].seen)
+			|| (self.nmoves > 3 && !self.moves[3].seen)
+	}
+
 	fn add_dir(&mut self, dir: Compass) {
 		// Find the first seen move
 		let mut i = 0;
