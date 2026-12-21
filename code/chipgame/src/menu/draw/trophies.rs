@@ -1,105 +1,27 @@
 use super::*;
+use std::fmt::Write;
 
-#[repr(transparent)]
-struct FmtTrophyLine(Option<chipty::Trophy>);
-impl fmt::Display for FmtTrophyLine {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		let &FmtTrophyLine(trophy) = self;
-
-		f.write_str(match trophy {
-			Some(chipty::Trophy::Author) => "\x1b[color=#8B5CF6]🏆\x1b[color=fff]\n",
-			Some(chipty::Trophy::Gold) => "\x1b[color=#FFD700]🏆\x1b[color=fff]\n",
-			Some(chipty::Trophy::Silver) => "\x1b[color=#C9CDD1]🏆\x1b[color=fff]\n",
-			Some(chipty::Trophy::Bronze) => "\x1b[color=#CD7F32]🏆\x1b[color=fff]\n",
-			None => "\n",
-		})
+fn trophy_icon(trophy: Option<chipty::Trophy>) -> &'static str {
+	match trophy {
+		Some(chipty::Trophy::Author) => "\x1b[color=#8B5CF6]🏆\x1b[color=fff]",
+		Some(chipty::Trophy::Gold) => "\x1b[color=#FFD700]🏆\x1b[color=fff]",
+		Some(chipty::Trophy::Silver) => "\x1b[color=#C9CDD1]🏆\x1b[color=fff]",
+		Some(chipty::Trophy::Bronze) => "\x1b[color=#CD7F32]🏆\x1b[color=fff]",
+		None => "",
 	}
 }
 
-struct FmtTrophiesLeft(DrawTrophies);
-impl FmtTrophiesLeft {
-	fn new(this: &DrawTrophies) -> &FmtTrophiesLeft {
-		unsafe { mem::transmute(this) }
-	}
+#[derive(Default)]
+struct TrophyColumns {
+	labels: String,
+	values: String,
+	icons: String,
 }
-impl fmt::Display for FmtTrophiesLeft {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		let FmtTrophiesLeft(this) = self;
-
-		write!(f, "Level {}:\n\x1b[color=#ff0]{}\x1b[color=#fff]\n", this.level_number, this.level_name)?;
-		if let Some(author) = &this.level_author {
-			write!(f, "By \x1b[color=#00FFD1]{}\x1b[color=#fff]\n", author)?;
-		}
-		f.write_str("\nAttempts:\n")?;
-		if this.tick.high_score >= 0 {
-			f.write_str("Best time:\n")?;
-		}
-		if this.steps.high_score >= 0 {
-			f.write_str("Least steps:\n")?;
-		}
-		f.write_str("\n")?;
-		if let Some((next_time, _)) = &this.tick.next {
-			write!(f, "{} time:\n", next_time.to_str())?;
-		}
-		if let Some((next_steps, _)) = &this.steps.next {
-			write!(f, "{} steps:\n", next_steps.to_str())?;
-		}
-		Ok(())
-	}
-}
-
-#[repr(transparent)]
-struct FmtTrophiesRight(DrawTrophies);
-impl FmtTrophiesRight {
-	fn new(this: &DrawTrophies) -> &FmtTrophiesRight {
-		unsafe { mem::transmute(this) }
-	}
-}
-impl fmt::Display for FmtTrophiesRight {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		let FmtTrophiesRight(this) = self;
-
-		if this.level_author.is_some() {
-			f.write_str("\n")?;
-		}
-		write!(f, "\n\n\n{}\n", this.attempts)?;
-		if this.tick.high_score >= 0 {
-			write!(f, "{}\n", chipcore::FmtTime::new(&this.tick.high_score))?;
-		}
-		if this.steps.high_score >= 0 {
-			write!(f, "{}\n", this.steps.high_score)?;
-		}
-		f.write_str("\n")?;
-		if let Some((_, next_value)) = &this.tick.next {
-			write!(f, "{}\n", chipcore::FmtTime::new(next_value))?;
-		}
-		if let Some((_, next_value)) = &this.steps.next {
-			write!(f, "{}\n", *next_value)?;
-		}
-
-		Ok(())
-	}
-}
-
-#[repr(transparent)]
-struct FmtTrophiesTrophies(DrawTrophies);
-impl FmtTrophiesTrophies {
-	fn new(this: &DrawTrophies) -> &FmtTrophiesTrophies {
-		unsafe { mem::transmute(this) }
-	}
-}
-impl fmt::Display for FmtTrophiesTrophies {
-	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		let FmtTrophiesTrophies(this) = self;
-
-		if this.level_author.is_some() {
-			f.write_str("\n")?;
-		}
-		write!(f, "\n\n\n\n{}{}\n{}{}",
-			FmtTrophyLine(this.tick.trophy),
-			FmtTrophyLine(this.steps.trophy),
-			FmtTrophyLine(this.tick.next.as_ref().map(|t| t.0)),
-			FmtTrophyLine(this.steps.next.as_ref().map(|t| t.0)))
+impl TrophyColumns {
+	fn row(&mut self, label: impl fmt::Display, value: impl fmt::Display, trophy: Option<chipty::Trophy>) {
+		writeln!(self.labels, "{}", label).unwrap();
+		writeln!(self.values, "{}", value).unwrap();
+		writeln!(self.icons, "{}", trophy_icon(trophy)).unwrap();
 	}
 }
 
@@ -164,6 +86,34 @@ impl DrawTrophies {
 			steps: DrawTrophyValues::new(steps_high_score, steps_values),
 		}
 	}
+
+	fn columns(&self) -> TrophyColumns {
+		let mut columns = TrophyColumns::default();
+		columns.row(format_args!("Level {}:", self.level_number), "", None);
+		columns.row(format_args!("\x1b[color=#ff0]{}\x1b[color=#fff]", self.level_name), "", None);
+		if let Some(author) = &self.level_author {
+			columns.row(format_args!("By \x1b[color=#00FFD1]{}\x1b[color=#fff]", author), "", None);
+		}
+
+		columns.row("", "", None);
+		columns.row("Attempts:", self.attempts, None);
+		if self.tick.high_score >= 0 {
+			columns.row("Best time:", chipcore::FmtTime(self.tick.high_score), self.tick.trophy);
+		}
+		if self.steps.high_score >= 0 {
+			columns.row("Least steps:", self.steps.high_score, self.steps.trophy);
+		}
+
+		columns.row("", "", None);
+		if let Some((trophy, ticks)) = self.tick.next {
+			columns.row(format_args!("{} time:", trophy.to_str()), chipcore::FmtTime(ticks), Some(trophy));
+		}
+		if let Some((trophy, steps)) = self.steps.next {
+			columns.row(format_args!("{} steps:", trophy.to_str()), steps, Some(trophy));
+		}
+		columns
+	}
+
 	pub fn draw<'a>(&self, buf: &mut shade::d2::TextBuffer<'a>, panel: &Bounds2<f32>, resx: &'a Resources) {
 		let size = resx.font_size();
 
@@ -174,14 +124,11 @@ impl DrawTrophies {
 			..Default::default()
 		};
 
-		let left_str = FmtTrophiesLeft::new(self).to_string();
-		let right_str = FmtTrophiesRight::new(self).to_string();
-		let trophy_str = FmtTrophiesTrophies::new(self).to_string();
-
+		let columns = self.columns();
 		let [left, _, right] = draw::flexh(*panel, None, layout::Justify::Center, &[layout::Unit::Fr(2.0), layout::Unit::Abs(size * 0.5), layout::Unit::Fr(1.0)]);
-		buf.text_box(&resx.font, &scribe, &left, shade::d2::TextAlign::TopLeft, &left_str);
+		buf.text_box(&resx.font, &scribe, &left, shade::d2::TextAlign::TopLeft, &columns.labels);
 		scribe.color = Vec4(0, 255, 128, 255);
-		buf.text_box(&resx.font, &scribe, &left, shade::d2::TextAlign::TopRight, &right_str);
-		buf.text_box(&resx.font, &scribe, &right, shade::d2::TextAlign::TopLeft, &trophy_str);
+		buf.text_box(&resx.font, &scribe, &left, shade::d2::TextAlign::TopRight, &columns.values);
+		buf.text_box(&resx.font, &scribe, &right, shade::d2::TextAlign::TopLeft, &columns.icons);
 	}
 }
