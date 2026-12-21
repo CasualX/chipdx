@@ -31,7 +31,7 @@ fn pad_sinks_only_after_a_successful_step_off() {
 	assert_eq!(game.field.get_terrain(pad), Terrain::Water);
 	assert_eq!(game.field.get_terrain(Vec2i(5, 9)), Terrain::LilyPad);
 	step(&mut game, Input::UP);
-	assert!(game.events.take().contains(&GameEvent::GameOver { reason: GameOverReason::Drowned }));
+	assert_eq!(game.game_over_reason(), Some(GameOverReason::Drowned));
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn blocks_sink_on_entry() {
 		step(&mut game, input);
 		assert_eq!(game.field.get_terrain(pad), result);
 		assert_eq!(game.qt.count_at(pad), 0);
-		assert!(game.events.take().contains(&GameEvent::WaterSplash { pos: pad }));
+		assert!(game.events.iter().any(|event| *event == GameEvent::WaterSplash { pos: pad }));
 	}
 }
 

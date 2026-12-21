@@ -27,24 +27,12 @@ fn load_levels(path: &Path) -> Result<BTreeMap<String, chipty::LevelDto>, String
 fn play(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<(), String> {
 	let seed = u64::from_str_radix(&replay.seed, 16).map_err(|err| format!("Invalid seed: {err}"))?;
 	let inputs = chipty::try_decode(&replay.inputs).ok_or("Invalid encoded replay inputs")?;
-	let mut game = chipcore::GameState::default();
-	game.parse(level, chipcore::RngSeed::Manual(seed));
-	for input in inputs {
-		game.tick(&chipcore::Input::decode(input));
-		for event in game.events.take() {
-			if let chipcore::GameEvent::GameOver { reason } = event {
-				return if reason == chipcore::GameOverReason::LevelComplete {
-					Ok(())
-				} else {
-					Err(format!("Expected LevelComplete, got {reason:?}"))
-				};
-			}
-		}
-		if game.is_game_over() {
-			break;
-		}
+	let game = chipcore::GameState::replay(level, seed, &inputs);
+	match game.game_over_reason() {
+		Some(chipcore::GameOverReason::LevelComplete) => Ok(()),
+		Some(reason) => Err(format!("Expected LevelComplete, got {reason:?}")),
+		None => Err("Replay ended without GameOver(LevelComplete)".into()),
 	}
-	Err("Replay ended without GameOver(LevelComplete)".into())
 }
 
 fn check_embedded(levelset: &Path) -> Result<bool, String> {

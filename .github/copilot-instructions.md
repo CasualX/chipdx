@@ -29,7 +29,7 @@ Render layering contract
 Developer workflow
 ------------------
 - Run game: `cargo run --bin chipplay`. Editor: `cargo run --bin chipedit`.
-- Determinism tests: `cargo test -p chipcore` (exercises `chipcore/tests/replays.rs`; expects `levelsets/*/lv/` + `chipcore/tests/replays/**`).
+- Run `cargo test -p chipcore` to check the embedded `replays` arrays in `levelsets/*/lv/level*.json` with `chipcore/tests/replays.rs`.
 - Assets resolve via `chipgame::FileSystem` (prefers `data/` during dev, `data.paks` when packed). `tileset/*.png`, `effects.png`, shaders in `data/shaders`, audio under `data/sfx*` + `data/music`.
 
 Conventions + gotchas
@@ -53,4 +53,4 @@ Common modifications
 Quick reference flows
 ---------------------
 - Level boot: `PlayState::play_level(n)` → parses JSON (level + save) → `FxState::new` primes render objects → posts `PlayEvent::SetTitle` for chipplay to switch.
-- Replay/save: `fx.game.save_replay` dumps JSON; deterministic tests reload via `chipty::decode` inside `chipcore/tests/replays.rs`.
+- `fx.game.save_replay` saves JSON. Run `cargo run -p copyrecords -- --dry-run` to preview verified improvements from local saves. Omit `--dry-run` to update the first embedded replay in each matching level.

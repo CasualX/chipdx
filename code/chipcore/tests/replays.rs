@@ -1,118 +1,83 @@
-use std::{env, fs};
-use std::path::Path;
+use std::{fs, path::Path};
 
-fn play(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> bool {
-	let seed: u64 = u64::from_str_radix(&replay.seed, 16).unwrap();
-	let inputs = chipty::decode(&replay.inputs);
-
-	let mut game = chipcore::GameState::default();
-	game.parse(level, chipcore::RngSeed::Manual(seed));
-
-	let mut i = 0;
-	while i < inputs.len() {
-		if game.is_game_over() {
-			break;
-		}
-		game.tick(&chipcore::Input::decode(inputs[i]));
-		i += 1;
+fn check(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<(), String> {
+	let seed = u64::from_str_radix(&replay.seed, 16).map_err(|err| format!("Invalid seed: {err}"))?;
+	let inputs = chipty::try_decode(&replay.inputs).ok_or("Invalid encoded replay inputs")?;
+	let game = chipcore::GameState::replay(level, seed, &inputs);
+	let reason = game.game_over_reason();
+	if reason != Some(chipcore::GameOverReason::LevelComplete) {
+		return Err(format!("Expected LevelComplete, got {reason:?} at tick {} of {}", game.time, inputs.len()));
 	}
-
-	// Find the PlayerGameOver event and assert the reason is LevelComplete
-	let events = game.events.take();
-	let game_over_reason = events.iter().find_map(|event| match event {
-		&chipcore::GameEvent::PlayerGameOver { reason, .. } => Some(reason),
-		_ => None,
-	});
-	if game_over_reason == Some(chipcore::GameOverReason::LevelComplete) {
-		return true;
+	if game.time != replay.ticks || inputs.len() != game.time as usize {
+		return Err(format!("Finished at tick {}, recorded {} ticks and {} inputs", game.time, replay.ticks, inputs.len()));
 	}
-
-	eprintln!(" - FAILED at {} after {i}/{} inputs: expected LevelComplete, got {game_over_reason:?}", chipcore::FmtTime(game.time), inputs.len());
-	return false;
+	Ok(())
 }
 
-fn test_levelset(levels_dir: &Path, replays_dir: &Path) {
-	eprintln!("\x1b[33mLevels\x1b[m: {:?}", levels_dir);
-	eprintln!("\x1b[33mReplays\x1b[m: {:?}", replays_dir);
-	let mut fail_count = 0;
-	let mut tested_count = 0;
-	const NLEVELS: i32 = 149;
-	for i in 0..NLEVELS {
-		let level_number = i + 1;
-		let level_path = levels_dir.join(format!("level{level_number}.json"));
-		let level_content = fs::read_to_string(&level_path).unwrap();
-		let level: chipty::LevelDto = serde_json::from_str(&level_content).unwrap();
-		let password = level.password.as_deref().unwrap_or("<unknown>");
-		let replay_path = replays_dir.join(level_path.file_name().unwrap());
-		if let Ok(replay_content) = fs::read_to_string(&replay_path) {
-			let replay: chipty::ReplayDto = serde_json::from_str(&replay_content).unwrap();
-			eprintln!("Playing: level{level_number} {password:?}: \x1b[32m{}\x1b[m", level.name);
-			tested_count += 1;
-			fail_count += !play(&level, &replay) as usize;
+fn test_levelset(name: &str, minimum_coverage: usize) {
+	let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../levelsets").join(name);
+	let index = fs::read(dir.join("index.json")).unwrap();
+	let set: chipty::LevelSetDto = serde_json::from_slice(&index).unwrap();
+	let mut failures = 0;
+	let mut covered = 0;
+	let count = set.levels.len();
+	for (i, entry) in set.levels.into_iter().enumerate() {
+		let level = match entry {
+			chipty::LevelRef::Direct(level) => level,
+			chipty::LevelRef::Indirect(path) => {
+				let path = dir.join(path);
+				let data = fs::read(&path).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+				serde_json::from_slice(&data).unwrap_or_else(|err| panic!("{}: {err}", path.display()))
+			}
+		};
+		let replays = level.replays.as_deref().unwrap_or_default();
+		if replays.is_empty() {
+			continue;
 		}
-		else {
-			eprintln!("\x1b[31mSkipped\x1b[m: level{level_number} {password:?}: \x1b[32m{}\x1b[m", level.name);
+		covered += 1;
+		for (j, replay) in replays.iter().enumerate() {
+			if let Err(err) = check(&level, replay) {
+				eprintln!("{name} level {} ({:?}), replay {}: {err}", i + 1, level.name, j + 1);
+				failures += 1;
+			}
 		}
 	}
-	let tested_pct = (tested_count as f64 / NLEVELS as f64) * 100.0;
-	eprintln!("\x1b[36mCoverage\x1b[m: {}/{} levels tested ({:.1}%)", tested_count, NLEVELS, tested_pct);
-	if fail_count > 0 {
-		panic!("{} replay(s) failed", fail_count);
-	}
+	eprintln!("{name}: {covered}/{count} levels with replays");
+	assert_eq!(failures, 0, "{name}: {failures} replay(s) failed");
+	assert!(covered >= minimum_coverage, "{name}: expected at least {minimum_coverage} levels with replays");
 }
 
 #[test]
 fn cc1() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/cc1/lv");
-	let replays_dir = current_dir.join("tests/replays/cc1");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("cc1", 148);
 }
 
 #[test]
 fn cclp1() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/cclp1/lv");
-	let replays_dir = current_dir.join("tests/replays/cclp1");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("cclp1", 149);
 }
 
 #[test]
 fn cclp2() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/cclp2/lv");
-	let replays_dir = current_dir.join("tests/replays/cclp2");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("cclp2", 149);
 }
 
 #[test]
 fn cclp3() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/cclp3/lv");
-	let replays_dir = current_dir.join("tests/replays/cclp3");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("cclp3", 140);
 }
 
 #[test]
 fn cclp4() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/cclp4/lv");
-	let replays_dir = current_dir.join("tests/replays/cclp4");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("cclp4", 74);
 }
 
 #[test]
 fn cclp5() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/cclp5/lv");
-	let replays_dir = current_dir.join("tests/replays/cclp5");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("cclp5", 40);
 }
 
 #[test]
 fn wocc1() {
-	let current_dir = env::current_dir().unwrap();
-	let levels_dir = current_dir.parent().unwrap().parent().unwrap().join("levelsets/WoCC1/lv");
-	let replays_dir = current_dir.join("tests/replays/WoCC1");
-	test_levelset(&levels_dir, &replays_dir);
+	test_levelset("WoCC1", 48);
 }

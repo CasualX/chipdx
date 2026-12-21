@@ -5,7 +5,6 @@ edition = "2021"
 
 [dependencies]
 clap.workspace = true
-dataview.workspace = true
+chipcore = { path = "../../chipcore" }
 chipty = { path = "../../chipty" }
-cvmath.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }

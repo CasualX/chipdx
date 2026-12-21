@@ -11,7 +11,7 @@ pub struct ReplayDto {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub date: Option<String>,
 	/// Total number of attempts.
-	#[serde(default)]
+	#[serde(default, skip_serializing_if = "is_default")]
 	pub attempts: i32,
 	/// Real time taken in seconds.
 	pub realtime: f32,
@@ -23,11 +23,7 @@ pub struct ReplayDto {
 	pub bonks: i32,
 	/// RNG seed used.
 	pub seed: String,
-	/// Encoded inputs.
-	///
-	/// Number of inputs is allowed to not match ticks exactly, as long as LevelComplete is reached.
-	///
-	/// Decode and decompress with [decode].
+	/// Encoded inputs. Decode and decompress with [decode].
 	#[serde(alias = "replay")]
 	pub inputs: String,
 	/// Number of times the gameplay was unpaused.

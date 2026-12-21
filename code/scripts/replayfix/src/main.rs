@@ -54,31 +54,13 @@ fn brute_force(level: &chipty::LevelDto, replay: &chipty::ReplayDto, seed: u64, 
 	let result = (0..count)
 		.into_par_iter()
 		.find_map_any(|attempt| {
-			let mut game = chipcore::GameState::default();
 			let local_seed = seed + attempt as u64;
-
-			game.parse(level, chipcore::RngSeed::Manual(local_seed));
-
-			for &byte in &inputs {
-				if game.is_game_over() {
-					break;
-				}
-				let input = chipcore::Input::decode(byte);
-				game.tick(&input);
-			}
-
-			// Find the PlayerGameOver event and assert the reason is LevelComplete
-			let events = game.events.take();
-			let game_over_reason = events.iter().find_map(|event| match event {
-				&chipcore::GameEvent::PlayerGameOver { reason, .. } => Some(reason),
-				_ => None,
-			});
-			let success = game_over_reason == Some(chipcore::GameOverReason::LevelComplete);
+			let game = chipcore::GameState::replay(level, local_seed, &inputs);
 
 			best_time.fetch_max(game.time, atomic::Ordering::Relaxed);
 			attempts_done.fetch_add(1, atomic::Ordering::Relaxed);
 
-			if success {
+			if game.game_over_reason() == Some(chipcore::GameOverReason::LevelComplete) {
 				Some((attempt, local_seed))
 			}
 			else {

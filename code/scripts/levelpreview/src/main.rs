@@ -103,21 +103,15 @@ fn trace_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<
 	let player = game.ps.master;
 	let start = game.ents.get(player).ok_or("level has no player to trace")?.pos;
 	let mut route = ReplayPath { start, end: start, segments: Vec::new() };
-	game.events.clear();
 	let mut ticks = 0;
-	let mut outcome = None;
 	for byte in inputs {
 		if game.is_game_over() { break; }
+		game.events.clear();
 		game.tick(&chipcore::Input::decode(byte));
 		ticks += 1;
-		let events = game.events.take();
-		outcome = events.iter().find_map(|event| match event {
-			chipcore::GameEvent::GameOver { reason } => Some(*reason),
-			_ => None,
-		}).or(outcome);
 		let Some(entity) = game.ents.get(player) else { break; };
 		if entity.pos == route.end { continue; }
-		let teleported = events.iter().any(|event| matches!(event,
+		let teleported = game.events.iter().any(|event| matches!(event,
 			chipcore::GameEvent::EntityTeleport { entity, .. } if *entity == player));
 		if teleported {
 			// Teleporting also steps off the destination in the same tick.
@@ -130,7 +124,7 @@ fn trace_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<
 		route.end = entity.pos;
 	}
 	println!("Replay: {ticks} ticks, {} path segments, {}", route.segments.len(),
-		outcome.map(|reason| format!("{reason:?}")).unwrap_or_else(|| "inputs ended before game over".into()));
+		game.game_over_reason().map(|reason| format!("{reason:?}")).unwrap_or_else(|| "inputs ended before game over".into()));
 	Ok(route)
 }
 

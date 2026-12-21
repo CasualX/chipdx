@@ -1031,10 +1031,9 @@ pub fn remove_bear_trap(fx: &mut FxState, pos: Vec2<i32>) {
 	fx.render.objects.remove(trap.handle);
 }
 
-pub fn game_over(fx: &mut FxState, reason: chipcore::GameOverReason) {
+pub fn game_over(fx: &mut FxState) {
 	fx.game_realtime = (fx.time - fx.game_start_time) as f32;
 	fx.next_level_load = fx.time + 2.0;
-	fx.game_over = Some(reason);
 }
 
 pub fn effect(fx: &mut FxState, pos: Vec2i, ty: render::EffectType) {

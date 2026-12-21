@@ -33,7 +33,6 @@ pub struct FxState {
 	pub next_level_load: f64,
 	pub game_start_time: f64,
 	pub game_realtime: f32,
-	pub game_over: Option<chipcore::GameOverReason>,
 	pub pause_pressed: bool,
 	pub hud_enabled: bool,
 	pub is_preview: bool,
@@ -232,7 +231,8 @@ impl FxState {
 	}
 	/// Process game events and update FX state accordingly.
 	pub fn sync(&mut self) {
-		for ev in &self.game.events.take() {
+		let events = std::mem::take(&mut self.game.events);
+		for ev in &events {
 			eprintln!("GameEvent: {:?}", ev);
 			match ev {
 				&chipcore::GameEvent::EntityCreated { entity, kind } => handlers::entity_created(self, entity, kind),
@@ -250,7 +250,7 @@ impl FxState {
 				&chipcore::GameEvent::LockOpened { pos, key } => handlers::lock_opened(self, pos, key),
 				&chipcore::GameEvent::FireHidden { pos, hidden } => handlers::fire_hidden(self, pos, hidden),
 				&chipcore::GameEvent::TerrainUpdated { pos, old, new } => handlers::terrain_updated(self, pos, old, new),
-				&chipcore::GameEvent::GameOver { reason } => handlers::game_over(self, reason),
+				&chipcore::GameEvent::GameOver { .. } => handlers::game_over(self),
 				&chipcore::GameEvent::SoundFx { sound } => self.events.push(FxEvent::PlaySound(sound)),
 				&chipcore::GameEvent::BombExplode { pos } => handlers::bomb_explode(self, pos),
 				&chipcore::GameEvent::WaterSplash { pos } => handlers::water_splash(self, pos),
@@ -347,7 +347,7 @@ impl FxState {
 
 		if self.next_level_load != 0.0 && self.time > self.next_level_load {
 			self.next_level_load = 0.0;
-			let event = if matches!(self.game_over, Some(chipcore::GameOverReason::LevelComplete)) {
+			let event = if self.game.game_over_reason() == Some(chipcore::GameOverReason::LevelComplete) {
 				FxEvent::LevelComplete
 			}
 			else {

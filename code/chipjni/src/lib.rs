@@ -282,8 +282,7 @@ impl Instance {
 		let mut resx = chipgame::fx::Resources::load(&fs, &self.config, &mut graphics);
 		resx.backbuffer_viewport.maxs = cvmath::Vec2i(self.width.max(1), self.height.max(1));
 
-		let mut play = chipgame::play::PlayState::default();
-		play.environment_effects_default = Some(self.config.environment_effects);
+		let mut play = chipgame::play::PlayState::new(&self.config);
 		load_curated_levelsets(&mut play);
 		play.launch(&mut graphics);
 

@@ -1,30 +1,14 @@
-use std::{fs, path::Path};
+use std::fs;
 
-fn run_game(game: &mut chipcore::GameState, inputs: &[u8]) -> i32 {
-	let mut i = 0;
-	while i < inputs.len() {
-		if game.is_game_over() {
-			break;
-		}
-		game.tick(&chipcore::Input::decode(inputs[i]));
-		i += 1;
-	}
-	(inputs.len() - i) as i32
-}
-
-fn test_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> chipcore::GameState {
-	let seed: u64 = u64::from_str_radix(&replay.seed, 16).unwrap();
-
-	let mut game = chipcore::GameState::default();
-	game.parse(level, chipcore::RngSeed::Manual(seed));
-
+fn test_replay(level: &chipty::LevelDto, replay: &chipty::ReplayDto) {
+	let seed = u64::from_str_radix(&replay.seed, 16).unwrap();
 	let inputs = chipty::decode(&replay.inputs);
-	let add = run_game(&mut game, &inputs);
+	let game = chipcore::GameState::replay(level, seed, &inputs);
 
-	assert!(game.is_game_over(), "Expected game over at end of replay");
-	assert_eq!(game.time + add, replay.ticks, "Tick count mismatch");
+	assert_eq!(game.game_over_reason(), Some(chipcore::GameOverReason::LevelComplete), "Expected a win on {:?} at tick {}", level.name, game.time);
+	assert_eq!(inputs.len(), replay.ticks as usize, "Input count mismatch");
+	assert_eq!(game.time, replay.ticks, "Tick count mismatch");
 	assert_eq!(game.ps.bonks, replay.bonks, "Bonk count mismatch");
-	game
 }
 
 #[test]

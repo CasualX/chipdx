@@ -108,4 +108,19 @@ impl Events {
 	pub fn take(&mut self) -> Vec<GameEvent> {
 		mem::take(&mut self.events)
 	}
+
+	#[inline]
+	pub fn iter(&self) -> impl Iterator<Item = &GameEvent> {
+		self.events.iter()
+	}
+}
+
+impl<'a> IntoIterator for &'a Events {
+	type IntoIter = std::slice::Iter<'a, GameEvent>;
+	type Item = &'a GameEvent;
+
+	#[inline]
+	fn into_iter(self) -> Self::IntoIter {
+		self.events.iter()
+	}
 }

@@ -35,6 +35,6 @@
     {"kind":"FireBall","pos":[9,4],"face_dir":"Up"}
   ],
   "replays": [
-    {"level_name":"Lily Pads","realtime":5.9,"ticks":354,"steps":23,"bonks":0,"seed":"123456789abcdef0","inputs":"eNpjZEQABgoACxJgIhFw0AwQ7wYWHIB4X+MCAOHEBLE="}
+    {"realtime":5.9,"ticks":354,"steps":23,"bonks":0,"seed":"123456789abcdef0","inputs":"eNq1z7EJAAAIA0GVFO4/saU2gYh4E/y7NzvAEEv5Rm8AoV8zBeHEBLE"}
   ]
 }

@@ -11,7 +11,7 @@ pub enum TimeState {
 	/// Game is paused.
 	Paused,
 	/// Game over.
-	GameOver,
+	GameOver(GameOverReason),
 }
 
 /// Game state.
@@ -101,7 +101,7 @@ impl GameState {
 			TimeState::Paused => return,
 			TimeState::Waiting => if !input.has_directional_input() { return },
 			TimeState::Running => {},
-			TimeState::GameOver => return,
+			TimeState::GameOver(_) => return,
 		}
 		self.time_state = TimeState::Running;
 
@@ -270,12 +270,20 @@ impl GameState {
 		}
 
 		self.events.fire(GameEvent::GameOver { reason });
-		self.time_state = TimeState::GameOver;
+		self.time_state = TimeState::GameOver(reason);
 	}
 
 	/// Returns true if the game is over.
 	pub fn is_game_over(&self) -> bool {
-		matches!(self.time_state, TimeState::GameOver)
+		self.game_over_reason().is_some()
+	}
+
+	/// The final outcome, even after the events have been consumed.
+	pub fn game_over_reason(&self) -> Option<GameOverReason> {
+		match self.time_state {
+			TimeState::GameOver(reason) => Some(reason),
+			_ => None,
+		}
 	}
 
 	/// Returns true if the game should advance one tick in step mode.
@@ -315,6 +323,22 @@ impl GameState {
 	pub fn input_reset(&mut self) {
 		self.input = Input::default();
 		self.ps.inbuf = InputBuffer::default();
+	}
+
+	/// Run decoded replay inputs until game over or input exhaustion.
+	///
+	/// The returned state retains the last tick's events, whatever the outcome.
+	pub fn replay(level: &LevelDto, seed: u64, inputs: &[u8]) -> GameState {
+		let mut game = GameState::default();
+		game.parse(level, RngSeed::Manual(seed));
+		for &input in inputs {
+			if game.is_game_over() {
+				break;
+			}
+			game.events.clear();
+			game.tick(&Input::decode(input));
+		}
+		game
 	}
 
 	/// Save replay data.

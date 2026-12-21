@@ -126,14 +126,13 @@ pub(super) fn save(
 	let file = io::BufWriter::new(fs::File::create(output)?);
 	let mut encoder = DeltaEncoder::new(file, width, height, &palette.colors)?;
 	let mut ticks = 0;
-	let mut outcome = None;
 	for byte in inputs {
-		if game.is_game_over() { break; }
+		if game.is_game_over() {
+			break;
+		}
+		game.events.clear();
 		game.tick(&chipcore::Input::decode(byte));
 		ticks += 1;
-		for event in game.events.take() {
-			if let chipcore::GameEvent::GameOver { reason } = event { outcome = Some(reason); }
-		}
 		let image = super::render_state(level, &game, atlas, sheet, reveal);
 		encoder.push(palette.index(&image))?;
 	}
@@ -147,6 +146,6 @@ pub(super) fn save(
 	let mut writer = encoder.encoder.into_inner()?;
 	io::Write::flush(&mut writer)?;
 	println!("Replay GIF: {ticks} ticks, {frames} encoded frames, {} bytes, {}",
-		fs::metadata(output)?.len(), outcome.map(|reason| format!("{reason:?}")).unwrap_or_else(|| "inputs ended before game over".into()));
+		fs::metadata(output)?.len(), game.game_over_reason().map(|reason| format!("{reason:?}")).unwrap_or_else(|| "inputs ended before game over".into()));
 	Ok(())
 }

@@ -11,6 +11,7 @@ pub struct PlayState {
 	pub metrics: shade::DrawMetrics,
 	pub single_level_session: bool,
 	pub environment_effects_default: Option<bool>,
+	pub auto_play_embedded_replay: bool,
 }
 
 impl cvar::IVisit for PlayState {
@@ -22,6 +23,14 @@ impl cvar::IVisit for PlayState {
 }
 
 impl PlayState {
+	pub fn new(config: &crate::config::Config) -> PlayState {
+		PlayState {
+			environment_effects_default: Some(config.environment_effects),
+			auto_play_embedded_replay: config.auto_play_embedded_replay,
+			..Default::default()
+		}
+	}
+
 	pub fn load_single_level(&mut self, level_set: LevelSet) {
 		self.single_level_session = true;
 		self.fx = None;
@@ -70,48 +79,30 @@ impl PlayState {
 	}
 
 	pub fn play_level(&mut self, level_number: i32) {
-		// Load the segmented replay if available
-		let (seed, inputs);
-		let load_segmented_replay = || {
-			if !self.save_data.segmented_speedrun {
-				return None;
-			}
-			let Some(fx) = &self.fx else {
-				return None;
-			};
-			if fx.level_number != level_number {
-				return None;
-			}
-			return Some(fx);
-		};
-		if let Some(fx) = load_segmented_replay() {
-			seed = chipcore::RngSeed::Manual(fx.game.field.seed);
-			inputs = Some(fx.game.inputs.clone());
+		// Restart a segmented run with the player's own inputs first.
+		if let Some(fx) = self.fx.as_ref().filter(|fx| self.save_data.segmented_speedrun && fx.level_number == level_number) {
+			self.start_level(level_number, chipcore::RngSeed::Manual(fx.game.field.seed), Some(fx.game.inputs.clone()));
+			return;
 		}
-		// else if let Ok(replay) = fs::read_to_string(format!("code/chipcore/tests/replays/{}/level{level_number}.json", self.lvsets.current().name)) {
-		// 	let replay: chipty::ReplayDto = serde_json::from_str(&replay).unwrap();
-		// 	seed = chipcore::RngSeed::Manual(u64::from_str_radix(&replay.seed, 16).unwrap());
-		// 	inputs = Some(chipty::decode(&replay.inputs));
-		// }
-		else {
-			seed = chipcore::RngSeed::System;
-			inputs = None;
-		};
+		if self.auto_play_embedded_replay {
+			if let Some((seed, inputs)) = self.embedded_replay(level_number, 0) {
+				self.start_level(level_number, chipcore::RngSeed::Manual(seed), Some(inputs));
+				return;
+			}
+		}
+		self.start_level(level_number, chipcore::RngSeed::System, None);
+	}
 
-		self.start_level(level_number, seed, inputs);
+	fn embedded_replay(&self, level_number: i32, index: usize) -> Option<(u64, Vec<u8>)> {
+		let level = self.lvsets.current().levels.get((level_number - 1) as usize)?;
+		let replay = level.replays.as_ref()?.get(index)?;
+		let seed = u64::from_str_radix(&replay.seed, 16).ok()?;
+		let inputs = chipty::try_decode(&replay.inputs)?;
+		Some((seed, inputs))
 	}
 
 	pub fn play_replay(&mut self, level_number: i32, replay_index: Option<usize>) {
-		let replay = replay_index.and_then(|replay_index| self.lvsets.current().levels
-			.get((level_number - 1) as usize)
-			.and_then(|level| level.replays.as_ref())
-			.and_then(|replays| replays.get(replay_index)));
-		let replay = replay.and_then(|replay| {
-			let seed = u64::from_str_radix(&replay.seed, 16).ok()?;
-			let inputs = chipty::try_decode(&replay.inputs)?;
-			Some((seed, inputs))
-		});
-		if let Some((seed, inputs)) = replay {
+		if let Some((seed, inputs)) = replay_index.and_then(|i| self.embedded_replay(level_number, i)) {
 			self.start_level(level_number, chipcore::RngSeed::Manual(seed), Some(inputs));
 		}
 		else {
@@ -587,7 +578,7 @@ fn play_fx_game_over(this: &mut PlayState) {
 
 	let menu = menu::GameOverMenu {
 		selected: 0,
-		reason: fx.game_over,
+		reason: fx.game.game_over_reason(),
 		has_warp: this.warp.is_some(),
 		level_number: fx.level_number,
 		level_name: fx.game.field.name.clone(),
