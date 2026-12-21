@@ -163,6 +163,7 @@ pub enum AnimState {
 	FadeTo(FadeTo),
 	AnimLoop(SpriteAnimLoop),
 	AnimSeq(SpriteAnimSeq),
+	SetSprite { at: f64, sprite: chipty::SpriteId },
 }
 
 impl AnimState {
@@ -176,6 +177,13 @@ impl AnimState {
 			AnimState::FadeTo(fade) => fade.animate(obj, ctx),
 			AnimState::AnimSeq(anim) => anim.animate(obj, ctx),
 			AnimState::AnimLoop(anim) => anim.animate(obj, ctx),
+			AnimState::SetSprite { at, sprite } => {
+				if ctx.time < *at {
+					return true;
+				}
+				obj.sprite = *sprite;
+				false
+			}
 		}
 	}
 }

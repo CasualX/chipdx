@@ -245,6 +245,7 @@ impl GameState {
 			if matches!(other.kind, EntityKind::Tank) {
 				if let Some(face_dir) = other.face_dir {
 					other.face_dir = Some(face_dir.turn_around());
+					other.step_time = other.step_time.max(self.time + 6 - other.step_spd);
 					self.events.fire(GameEvent::EntityTurn { entity: other.handle });
 				}
 			}

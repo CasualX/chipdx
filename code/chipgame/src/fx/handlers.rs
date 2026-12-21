@@ -201,7 +201,19 @@ pub fn entity_face_dir(fx: &mut FxState, ehandle: chipcore::EntityHandle) {
 	let Some(obj) = fx.render.objects.get_mut(obj_handle) else { return };
 	let Some(ent) = fx.game.ents.get(ehandle) else { return };
 
-	obj.data.sprite = sprite_for_ent(ent, &fx.game);
+	if let (chipty::EntityKind::Tank, Some(dir)) = (ent.kind, ent.face_dir) {
+		// The game already reversed the tank. Show the halfway pose of a left turn.
+		// A step clears this animation, but a blocked tank must finish turning too.
+		obj.data.sprite = sprite_for_tank(dir.turn_right());
+		obj.anim.anims.retain(|anim| !matches!(anim, render::AnimState::SetSprite { .. }));
+		obj.anim.anims.push(render::AnimState::SetSprite {
+			at: fx.time + 6.0 / chipcore::FPS as f64,
+			sprite: sprite_for_tank(dir),
+		});
+	}
+	else {
+		obj.data.sprite = sprite_for_ent(ent, &fx.game);
+	}
 }
 
 pub fn player_game_over(fx: &mut FxState, ehandle: chipcore::EntityHandle, reason: chipcore::GameOverReason) {
@@ -490,6 +502,15 @@ fn sprite_for_playernpc(face_dir: Option<chipty::Compass>, terrain: chipty::Terr
 	}
 }
 
+fn sprite_for_tank(dir: chipty::Compass) -> chipty::SpriteId {
+	match dir {
+		chipty::Compass::Up => chipty::SpriteId::TankN,
+		chipty::Compass::Down => chipty::SpriteId::TankS,
+		chipty::Compass::Left => chipty::SpriteId::TankW,
+		chipty::Compass::Right => chipty::SpriteId::TankE,
+	}
+}
+
 fn animated_sprite_for_ent(ent: &chipcore::Entity, game: &chipcore::GameState) -> chipty::SpriteId {
 	match ent.kind {
 		chipty::EntityKind::Player => sprite_for_player(ent.face_dir, game.field.get_terrain(ent.pos)),
@@ -514,13 +535,7 @@ fn animated_sprite_for_ent(ent: &chipcore::Entity, game: &chipcore::GameState) -
 			Some(chipty::Compass::Right) => chipty::SpriteId::BugEA,
 			_ => chipty::SpriteId::BugN,
 		},
-		chipty::EntityKind::Tank => match ent.face_dir {
-			Some(chipty::Compass::Up) => chipty::SpriteId::TankN,
-			Some(chipty::Compass::Down) => chipty::SpriteId::TankS,
-			Some(chipty::Compass::Left) => chipty::SpriteId::TankW,
-			Some(chipty::Compass::Right) => chipty::SpriteId::TankE,
-			_ => chipty::SpriteId::TankN,
-		},
+		chipty::EntityKind::Tank => sprite_for_tank(ent.face_dir.unwrap_or(chipty::Compass::Up)),
 		chipty::EntityKind::PinkBall => chipty::SpriteId::PinkBall,
 		chipty::EntityKind::FireBall => chipty::SpriteId::FireballA,
 		chipty::EntityKind::Glider => match ent.face_dir {
@@ -594,13 +609,7 @@ fn sprite_for_parts(kind: chipty::EntityKind, face_dir: Option<chipty::Compass>,
 			Some(chipty::Compass::Right) => chipty::SpriteId::BugE,
 			_ => chipty::SpriteId::BugN,
 		},
-		chipty::EntityKind::Tank => match face_dir {
-			Some(chipty::Compass::Up) => chipty::SpriteId::TankN,
-			Some(chipty::Compass::Down) => chipty::SpriteId::TankS,
-			Some(chipty::Compass::Left) => chipty::SpriteId::TankW,
-			Some(chipty::Compass::Right) => chipty::SpriteId::TankE,
-			_ => chipty::SpriteId::TankN,
-		},
+		chipty::EntityKind::Tank => sprite_for_tank(face_dir.unwrap_or(chipty::Compass::Up)),
 		chipty::EntityKind::PinkBall => chipty::SpriteId::PinkBall,
 		chipty::EntityKind::FireBall => chipty::SpriteId::Fireball,
 		chipty::EntityKind::Glider => match face_dir {
