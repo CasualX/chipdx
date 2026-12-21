@@ -179,18 +179,13 @@ impl FxState {
 		});
 		let input = replay_input.unwrap_or(player_input);
 
-		// Handle step mode
-		let mut run_tick = true;
-		if self.step_mode {
-			run_tick = self.game.should_tick_step_mode(&input);
-			// Reset input buffering to avoid stale inputs
-			// FIXME: This causes desync when replaying inputs
-			// if !run_tick {
-			// 	self.game.input_reset();
-			// }
+		// A replay may start with a recorded wait. Only live input waits for a direction.
+		if replay_input.is_some() && matches!(self.game.time_state, chipcore::TimeState::Waiting) {
+			self.game.time_state = chipcore::TimeState::Running;
 		}
 
-		if run_tick {
+		// Recorded neutral frames are real ticks, even in step mode.
+		if replay_input.is_some() || !self.step_mode || self.game.should_tick_step_mode(&input) {
 			self.game.tick(&input);
 			self.sync();
 		}
