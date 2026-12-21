@@ -66,6 +66,14 @@ impl str::FromStr for EntityKind {
 	}
 }
 
+impl EntityKind {
+	pub fn is_monster(self) -> bool {
+		matches!(self,
+			Self::Bug | Self::FireBall | Self::PinkBall | Self::Tank | Self::Glider |
+			Self::Teeth | Self::Walker | Self::Blob | Self::Paramecium)
+	}
+}
+
 /// Entity construction arguments.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Copy, Clone, Debug)]
@@ -74,4 +82,8 @@ pub struct EntityArgs {
 	pub pos: Vec2i,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub face_dir: Option<Compass>,
+	/// Extra ticks before a monster's first move. Negative values become zero.
+	/// The game wraps the delay modulo the monster's step duration.
+	#[serde(default, skip_serializing_if = "is_default")]
+	pub step_offset: i32,
 }

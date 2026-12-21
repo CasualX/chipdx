@@ -204,7 +204,7 @@ fn try_move_into(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity,
 				Terrain::DirtBlock => {
 					// Replace DirtBlock with a Block entity on Floor
 					s.set_terrain(new_pos, Terrain::Floor);
-					let args = EntityArgs { kind: EntityKind::Block, pos: new_pos, face_dir: None };
+					let args = EntityArgs { kind: EntityKind::Block, pos: new_pos, face_dir: None, step_offset: 0 };
 					s.entity_create(&args);
 					false
 				}
@@ -218,7 +218,7 @@ fn try_move_into(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity,
 		else if matches!(to_terrain, Terrain::DirtBlock) {
 			// Replace DirtBlock with a Block entity on Floor
 			s.set_terrain(new_pos, Terrain::Floor);
-			let args = EntityArgs { kind: EntityKind::Block, pos: new_pos, face_dir: None };
+			let args = EntityArgs { kind: EntityKind::Block, pos: new_pos, face_dir: None, step_offset: 0 };
 			s.entity_create(&args);
 		}
 

@@ -239,7 +239,7 @@ fn parse_content(upper: &[u8], lower: &[u8]) -> (FieldDto, Vec<EntityArgs>) {
 }
 
 fn ent_args(kind: EntityKind, pos: cvmath::Vec2i, face_dir: Option<Compass>) -> EntityArgs {
-	EntityArgs { kind, pos, face_dir }
+	EntityArgs { kind, pos, face_dir, step_offset: 0 }
 }
 
 fn replace_block_cloners(level: &mut LevelDto) -> bool {
@@ -315,18 +315,7 @@ fn monster_order(monsters: &Option<Vec<crate::Monster>>, entities: Vec<EntityArg
 
 	// First, separate monsters from other entities.
 	for ent in entities {
-		let is_monster = matches!(ent.kind,
-			| EntityKind::Bug
-			| EntityKind::FireBall
-			| EntityKind::PinkBall
-			| EntityKind::Tank
-			| EntityKind::Glider
-			| EntityKind::Teeth
-			| EntityKind::Walker
-			| EntityKind::Blob
-			| EntityKind::Paramecium
-		);
-		if is_monster {
+		if ent.kind.is_monster() {
 			let key = (ent.pos.x, ent.pos.y);
 			monster_map
 				.entry(key)

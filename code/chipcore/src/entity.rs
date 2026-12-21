@@ -34,6 +34,8 @@ impl Entity {
 			kind: self.kind,
 			pos: self.pos,
 			face_dir: self.face_dir,
+			// A live brush captures the monster's current movement phase.
+			step_offset: if self.kind.is_monster() { self.step_time % self.step_spd } else { 0 },
 		}
 	}
 

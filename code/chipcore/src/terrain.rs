@@ -67,6 +67,7 @@ pub fn red_button(s: &mut GameState, phase: &mut TerrainPhase, ent: &mut Entity)
 				kind: EntityKind::Block,
 				pos: conn.dest,
 				face_dir: Some(clone_block_dir),
+				step_offset: 0,
 			}
 		}
 		else {

@@ -2,16 +2,17 @@ use super::*;
 
 pub fn create(s: &mut GameState, args: &EntityArgs) -> EntityHandle {
 	let handle = s.ents.alloc();
+	let step_spd = BASE_SPD * 2;
 	s.ents.put(Entity {
 		data: &DATA,
 		handle,
 		kind: args.kind,
 		pos: args.pos,
-		base_spd: BASE_SPD * 2,
+		base_spd: step_spd,
 		face_dir: args.face_dir,
 		step_dir: None,
-		step_spd: BASE_SPD * 2,
-		step_time: 0,
+		step_spd,
+		step_time: args.step_offset.max(0) % step_spd,
 		flags: 0,
 	});
 	s.qt.add(handle, args.pos);
@@ -67,7 +68,7 @@ static DATA: EntityData = EntityData {
 		exit: true,
 		blue_fake: true,
 		recessed_wall: true,
-		keys: true,
+		keys: false,
 		boots: true,
 		chips: true,
 		creatures: true,

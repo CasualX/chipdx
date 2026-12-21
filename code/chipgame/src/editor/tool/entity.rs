@@ -34,7 +34,7 @@ impl EntityToolState {
 			// Otherwise create a new entity
 			else {
 				if let Some(args) = self.selected_args {
-					self.selected_ent = Some(s.fx.create_entity(EntityArgs { kind: args.kind, pos: cursor_pos, face_dir: args.face_dir }));
+					self.selected_ent = Some(s.fx.create_entity(EntityArgs { pos: cursor_pos, ..args }));
 				}
 			}
 		}

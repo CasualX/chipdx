@@ -407,7 +407,7 @@ impl EditorEditState {
 			if cursor_pos.y == -2 && cursor_pos.x >= 0 && cursor_pos.x < ENTITY_SAMPLES.len() as i32 {
 				let (kind, _) = ENTITY_SAMPLES[cursor_pos.x as usize];
 				let selected_ent = None;
-				let selected_args = Some(EntityArgs { kind, pos: cursor_pos, face_dir: None });
+				let selected_args = Some(EntityArgs { kind, pos: cursor_pos, face_dir: None, step_offset: 0 });
 				s.tool = Some(ToolState::Entity(EntityToolState { selected_ent, selected_args }));
 			}
 		}

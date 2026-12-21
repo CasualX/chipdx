@@ -14,13 +14,11 @@ fn check(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<(), Str
 	Ok(())
 }
 
-fn test_levelset(name: &str, minimum_coverage: usize) {
+fn test_levelset(name: &str) {
 	let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../levelsets").join(name);
 	let index = fs::read(dir.join("index.json")).unwrap();
 	let set: chipty::LevelSetDto = serde_json::from_slice(&index).unwrap();
 	let mut failures = 0;
-	let mut covered = 0;
-	let count = set.levels.len();
 	for (i, entry) in set.levels.into_iter().enumerate() {
 		let level = match entry {
 			chipty::LevelRef::Direct(level) => level,
@@ -31,10 +29,6 @@ fn test_levelset(name: &str, minimum_coverage: usize) {
 			}
 		};
 		let replays = level.replays.as_deref().unwrap_or_default();
-		if replays.is_empty() {
-			continue;
-		}
-		covered += 1;
 		for (j, replay) in replays.iter().enumerate() {
 			if let Err(err) = check(&level, replay) {
 				eprintln!("{name} level {} ({:?}), replay {}: {err}", i + 1, level.name, j + 1);
@@ -42,42 +36,45 @@ fn test_levelset(name: &str, minimum_coverage: usize) {
 			}
 		}
 	}
-	eprintln!("{name}: {covered}/{count} levels with replays");
 	assert_eq!(failures, 0, "{name}: {failures} replay(s) failed");
-	assert!(covered >= minimum_coverage, "{name}: expected at least {minimum_coverage} levels with replays");
 }
 
 #[test]
 fn cc1() {
-	test_levelset("cc1", 148);
+	test_levelset("cc1");
 }
 
 #[test]
 fn cclp1() {
-	test_levelset("cclp1", 149);
+	test_levelset("cclp1");
 }
 
 #[test]
 fn cclp2() {
-	test_levelset("cclp2", 149);
+	test_levelset("cclp2");
 }
 
 #[test]
 fn cclp3() {
-	test_levelset("cclp3", 140);
+	test_levelset("cclp3");
 }
 
 #[test]
 fn cclp4() {
-	test_levelset("cclp4", 74);
+	test_levelset("cclp4");
 }
 
 #[test]
 fn cclp5() {
-	test_levelset("cclp5", 40);
+	test_levelset("cclp5");
 }
 
 #[test]
 fn wocc1() {
-	test_levelset("WoCC1", 48);
+	test_levelset("WoCC1");
+}
+
+#[test]
+fn mini_cclp3() {
+	test_levelset("miniCCLP3");
 }

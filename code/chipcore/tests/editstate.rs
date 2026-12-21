@@ -15,8 +15,8 @@ fn base_level() -> chipty::LevelDto {
 			data: vec![1, 2, 3, 0, 1, 2, 3, 0, 1],
 		},
 		entities: vec![
-			chipty::EntityArgs { kind: chipty::EntityKind::Player, pos: Vec2i::new(0, 0), face_dir: None },
-			chipty::EntityArgs { kind: chipty::EntityKind::Tank, pos: Vec2i::new(2, 1), face_dir: Some(chipty::Compass::Left) },
+			chipty::EntityArgs { kind: chipty::EntityKind::Player, pos: Vec2i::new(0, 0), face_dir: None, step_offset: 0 },
+			chipty::EntityArgs { kind: chipty::EntityKind::Tank, pos: Vec2i::new(2, 1), face_dir: Some(chipty::Compass::Left), step_offset: 0 },
 		],
 		connections: vec![chipty::FieldConn { src: Vec2i::new(1, 0), dest: Vec2i::new(2, 2) }],
 		camera_triggers: vec![chipty::CameraFocusTrigger {
@@ -76,8 +76,8 @@ fn to_level_dto_preserves_metadata_and_terrain() {
 #[test]
 fn entity_ids_stay_stable_across_edit_operations() {
 	let mut state = chipcore::EditState::default();
-	let a = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Player, pos: Vec2i::new(0, 0), face_dir: None });
-	let b = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Tank, pos: Vec2i::new(1, 0), face_dir: Some(chipty::Compass::Up) });
+	let a = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Player, pos: Vec2i::new(0, 0), face_dir: None, step_offset: 0 });
+	let b = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Tank, pos: Vec2i::new(1, 0), face_dir: Some(chipty::Compass::Up), step_offset: 0 });
 
 	assert!(state.move_entity(a, Vec2i::new(2, 2)));
 	assert!(state.rotate_entity(b));
@@ -94,8 +94,8 @@ fn entities_serialize_in_entity_order_after_normalize() {
 	state.width = 3;
 	state.height = 3;
 	state.terrain = vec![chipty::Terrain::Floor; 9];
-	let chip = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Chip, pos: Vec2i::new(1, 0), face_dir: None });
-	let player = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Player, pos: Vec2i::new(0, 0), face_dir: None });
+	let chip = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Chip, pos: Vec2i::new(1, 0), face_dir: None, step_offset: 0 });
+	let player = state.create_entity(chipty::EntityArgs { kind: chipty::EntityKind::Player, pos: Vec2i::new(0, 0), face_dir: None, step_offset: 0 });
 	state.required_chips = -1;
 	assert_eq!(state.entities_in_order().map(|(id, _)| id).collect::<Vec<_>>(), vec![chip, player]);
 
@@ -177,7 +177,7 @@ fn brush_apply_offsets_internal_connections_only() {
 		width: 2,
 		height: 2,
 		terrain: vec![Some(chipty::Terrain::Fire), None, None, Some(chipty::Terrain::Water)],
-		entities: vec![chipty::EntityArgs { kind: chipty::EntityKind::Block, pos: Vec2i::new(1, 1), face_dir: None }],
+		entities: vec![chipty::EntityArgs { kind: chipty::EntityKind::Block, pos: Vec2i::new(1, 1), face_dir: None, step_offset: 0 }],
 		connections: vec![
 			chipty::FieldConn { src: Vec2i::new(0, 0), dest: Vec2i::new(1, 1) },
 			chipty::FieldConn { src: Vec2i::new(0, 0), dest: Vec2i::new(4, 4) },
