@@ -1,4 +1,5 @@
 use std::{fs, path::Path};
+use rayon::prelude::*;
 
 fn check(level: &chipty::LevelDto, replay: &chipty::ReplayDto) -> Result<(), String> {
 	let seed = u64::from_str_radix(&replay.seed, 16).map_err(|err| format!("Invalid seed: {err}"))?;
@@ -18,8 +19,7 @@ fn test_levelset(name: &str) {
 	let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../levelsets").join(name);
 	let index = fs::read(dir.join("index.json")).unwrap();
 	let set: chipty::LevelSetDto = serde_json::from_slice(&index).unwrap();
-	let mut failures = 0;
-	for (i, entry) in set.levels.into_iter().enumerate() {
+	let failures: Vec<_> = set.levels.into_par_iter().enumerate().flat_map_iter(|(i, entry)| {
 		let level = match entry {
 			chipty::LevelRef::Direct(level) => level,
 			chipty::LevelRef::Indirect(path) => {
@@ -29,14 +29,18 @@ fn test_levelset(name: &str) {
 			}
 		};
 		let replays = level.replays.as_deref().unwrap_or_default();
+		let mut failures = Vec::new();
 		for (j, replay) in replays.iter().enumerate() {
 			if let Err(err) = check(&level, replay) {
-				eprintln!("{name} level {} ({:?}), replay {}: {err}", i + 1, level.name, j + 1);
-				failures += 1;
+				failures.push(format!("{name} level {} ({:?}), replay {}: {err}", i + 1, level.name, j + 1));
 			}
 		}
+		failures
+	}).collect();
+	for failure in &failures {
+		eprintln!("{failure}");
 	}
-	assert_eq!(failures, 0, "{name}: {failures} replay(s) failed");
+	assert!(failures.is_empty(), "{name}: {} replay(s) failed", failures.len());
 }
 
 #[test]
