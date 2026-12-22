@@ -1,5 +1,13 @@
 use super::*;
 
+const OPTIONS_PATH: &str = "save/options.json";
+
+pub fn load_options() -> chipty::OptionsDto {
+	read_file(path::Path::new(OPTIONS_PATH)).ok()
+		.and_then(|content| serde_json::from_str(&content).ok())
+		.unwrap_or_default()
+}
+
 #[derive(Default)]
 pub struct PlayState {
 	pub fx: Option<Box<fx::FxState>>,
@@ -8,9 +16,9 @@ pub struct PlayState {
 	pub events: Vec<PlayEvent>,
 	pub lvsets: LevelSets,
 	pub save_data: SaveData,
+	pub options: chipty::OptionsDto,
 	pub metrics: shade::DrawMetrics,
 	pub single_level_session: bool,
-	pub environment_effects_default: Option<bool>,
 	pub auto_play_embedded_replay: bool,
 }
 
@@ -25,9 +33,16 @@ impl cvar::IVisit for PlayState {
 impl PlayState {
 	pub fn new(config: &crate::config::Config) -> PlayState {
 		PlayState {
-			environment_effects_default: Some(config.environment_effects),
+			options: load_options(),
 			auto_play_embedded_replay: config.auto_play_embedded_replay,
 			..Default::default()
+		}
+	}
+
+	fn save_options(&self) {
+		let content = serde_json::to_string_pretty(&self.options).unwrap();
+		if let Err(err) = write_file(path::Path::new(OPTIONS_PATH), &content) {
+			eprintln!("Error saving {OPTIONS_PATH}: {err}");
 		}
 	}
 
@@ -70,8 +85,8 @@ impl PlayState {
 		let menu_active = self.menu.think(input);
 
 		if let Some(fx) = &mut self.fx {
-			fx.step_mode = self.save_data.options.step_mode;
-			fx.assist_dist = if self.save_data.options.assist_mode { 2 } else { 0 };
+			fx.step_mode = self.options.step_mode;
+			fx.assist_dist = if self.options.assist_mode { 2 } else { 0 };
 			fx.think(input, menu_active);
 		}
 
@@ -124,8 +139,8 @@ impl PlayState {
 		let mut fx = fx::FxState::new(level_number, level, seed, tiles::tile_gfx);
 		fx.game.ps.attempts = attempts;
 		fx.replay_inputs = inputs;
-		fx.camera.set_perspective(self.save_data.options.perspective);
-		fx.camera.set_zoom_mode(self.save_data.options.zoom_mode, false, fx.time);
+		fx.camera.set_perspective(self.options.perspective);
+		fx.camera.set_zoom_mode(self.options.zoom_mode, false, fx.time);
 		self.fx = Some(fx);
 		self.warp = None;
 
@@ -138,8 +153,8 @@ impl PlayState {
 		self.fx = if let Some(level) = self.lvsets.current().levels.get((level_number - 1) as usize) {
 			let mut fx = fx::FxState::new(level_number, level, chipcore::RngSeed::System, tiles::tile_gfx);
 			fx.is_preview = true;
-			fx.camera.set_perspective(self.save_data.options.perspective);
-			fx.camera.set_zoom_mode(self.save_data.options.zoom_mode, false, fx.time);
+			fx.camera.set_perspective(self.options.perspective);
+			fx.camera.set_zoom_mode(self.options.zoom_mode, false, fx.time);
 			Some(fx)
 		}
 		else {
@@ -149,11 +164,7 @@ impl PlayState {
 	}
 
 	pub fn toggle_music(&mut self) {
-		// FIXME! Music can't be toggled during Select LevelSet screen
-		if self.lvsets.selected < 0 {
-			return;
-		}
-		let options = &mut self.save_data.options;
+		let options = &mut self.options;
 		options.background_music = options.effective_music_volume() == 0;
 		if options.music_volume == 0 {
 			options.music_volume = u8::MAX;
@@ -162,12 +173,12 @@ impl PlayState {
 			menu.options.background_music = options.background_music;
 			menu.options.music_volume = options.music_volume;
 		}
-		self.save_data.save(&self.lvsets.current());
+		self.save_options();
 		self.play_music();
 	}
 
 	fn play_sound(&mut self, sound: chipty::SoundFx) {
-		let volume = self.save_data.options.effective_sound_volume();
+		let volume = self.options.effective_sound_volume();
 		if volume > 0 {
 			let volume = volume as f32 / u8::MAX as f32;
 			self.events.push(PlayEvent::PlaySound { sound, volume });
@@ -175,7 +186,7 @@ impl PlayState {
 	}
 
 	fn play_music(&mut self) {
-		let volume = self.save_data.options.effective_music_volume();
+		let volume = self.options.effective_music_volume();
 		let music = if volume == 0 {
 			None
 		}
@@ -315,8 +326,7 @@ impl PlayState {
 				menu::MenuEvent::OpenOptions => {
 					let menu = menu::OptionsMenu {
 						selected: 0,
-						options: self.save_data.options.clone(),
-						environment_effects: self.save_data.options.environment_effects.or(self.environment_effects_default).unwrap_or(true),
+						options: self.options.clone(),
 					};
 					self.menu.stack.push(menu::Menu::Options(menu));
 				}
@@ -331,71 +341,71 @@ impl PlayState {
 					}
 				}
 				menu::MenuEvent::SetMusicVolume { value } => {
-					if self.save_data.options.effective_music_volume() != value {
-						self.save_data.options.set_music_volume(value);
-						self.save_data.save(&self.lvsets.current());
+					if self.options.effective_music_volume() != value {
+						self.options.set_music_volume(value);
+						self.save_options();
 						self.play_music();
 					}
 				}
 				menu::MenuEvent::SetSoundVolume { value } => {
-					if self.save_data.options.effective_sound_volume() != value {
-						self.save_data.options.set_sound_volume(value);
-						self.save_data.save(&self.lvsets.current());
+					if self.options.effective_sound_volume() != value {
+						self.options.set_sound_volume(value);
+						self.save_options();
 					}
 				}
 				menu::MenuEvent::SetDeveloperMode { value } => {
-					if self.save_data.options.developer_mode != value {
-						self.save_data.options.developer_mode = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.developer_mode != value {
+						self.options.developer_mode = value;
+						self.save_options();
 					}
 				}
 				menu::MenuEvent::SetPerspective { value } => {
-					if self.save_data.options.perspective != value {
-						self.save_data.options.perspective = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.perspective != value {
+						self.options.perspective = value;
+						self.save_options();
 						if let Some(fx) = &mut self.fx {
 							fx.camera.set_perspective(value);
 						}
 					}
 				}
 				menu::MenuEvent::SetZoomMode { value } => {
-					if self.save_data.options.zoom_mode != value {
-						self.save_data.options.zoom_mode = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.zoom_mode != value {
+						self.options.zoom_mode = value;
+						self.save_options();
 						if let Some(fx) = &mut self.fx {
 							fx.camera.set_zoom_mode(value, true, fx.time);
 						}
 					}
 				}
 				menu::MenuEvent::SetEnvironmentEffects { value } => {
-					self.save_data.options.environment_effects = Some(value);
-					self.save_data.save(self.lvsets.current());
+					self.options.environment_effects = value;
+					self.save_options();
 				}
 				menu::MenuEvent::SetAssistMode { value } => {
-					if self.save_data.options.assist_mode != value {
-						self.save_data.options.assist_mode = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.assist_mode != value {
+						self.options.assist_mode = value;
+						self.save_options();
 					}
 				}
 				menu::MenuEvent::SetStepMode { value } => {
-					if self.save_data.options.step_mode != value {
-						self.save_data.options.step_mode = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.step_mode != value {
+						self.options.step_mode = value;
+						self.save_options();
 						if let Some(fx) = &mut self.fx {
 							fx.step_mode = value;
 						}
 					}
 				}
 				menu::MenuEvent::SetAutoSaveReplay { value } => {
-					if self.save_data.options.auto_save_replay != value {
-						self.save_data.options.auto_save_replay = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.auto_save_replay != value {
+						self.options.auto_save_replay = value;
+						self.save_options();
 					}
 				}
 				menu::MenuEvent::SetSpeedrunMode { value } => {
-					if self.save_data.options.speedrun_mode != value {
-						self.save_data.options.speedrun_mode = value;
-						self.save_data.save(&self.lvsets.current());
+					if self.options.speedrun_mode != value {
+						self.options.speedrun_mode = value;
+						self.save_options();
 					}
 				}
 				menu::MenuEvent::CursorMove => self.play_sound(chipty::SoundFx::CursorMove),
@@ -423,7 +433,7 @@ impl PlayState {
 						warp.resume();
 
 						// Step mode already waits for user input
-						if !self.save_data.options.step_mode {
+						if !self.options.step_mode {
 							warp.game.time_state = chipcore::TimeState::Waiting;
 						}
 
@@ -455,7 +465,7 @@ impl PlayState {
 
 		if let Some(fx) = &mut self.fx {
 			fx.hud_enabled = self.menu.stack.is_empty();
-			fx.environment_effects = self.save_data.options.environment_effects;
+			fx.environment_effects = self.options.environment_effects;
 			fx.draw(g, resx, time);
 		}
 
@@ -470,12 +480,12 @@ impl PlayState {
 		}
 		self.menu.draw(g, resx, time);
 
-		if self.save_data.options.developer_mode {
+		if self.options.developer_mode {
 			menu::draw_metrics(g, resx, &self.metrics, self.fx.as_ref().map(|fx| fx.dt));
 		}
 
 		if let Some(fx) = &self.fx {
-			if !fx.is_preview && self.save_data.options.speedrun_mode {
+			if !fx.is_preview && self.options.speedrun_mode {
 				let realtime = if fx.game_realtime > 0.0 { fx.game_realtime }
 				else { (time - fx.game_start_time) as f32 };
 
@@ -516,7 +526,7 @@ fn play_fx_pause(this: &mut PlayState) {
 
 	let menu = menu::PauseMenu {
 		selected: 0,
-		assist_mode: this.save_data.options.assist_mode,
+		assist_mode: this.options.assist_mode,
 		has_warp: this.warp.is_some(),
 		level_number: fx.level_number,
 		level_name: fx.game.field.name.clone(),
@@ -548,7 +558,7 @@ fn play_fx_level_complete(this: &mut PlayState) {
 	this.save_data.save(&this.lvsets.current());
 
 	// Auto-save replay if enabled or if a new high score was achieved
-	if this.save_data.options.auto_save_replay || high_score {
+	if this.options.auto_save_replay || high_score {
 		save_replay(this.lvsets.current(), fx);
 	}
 

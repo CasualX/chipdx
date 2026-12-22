@@ -4,7 +4,6 @@ use super::*;
 pub struct OptionsMenu {
 	pub selected: u8,
 	pub options: chipty::OptionsDto,
-	pub environment_effects: bool,
 }
 
 const VOLUME_LEVELS: u8 = 5;
@@ -70,7 +69,7 @@ impl OptionsMenu {
 			("Sound effects", Sound(volume_level(options.effective_sound_volume()))),
 			("Perspective", Toggle(&mut options.perspective, |value| MenuEvent::SetPerspective { value })),
 			("Camera zoom", Zoom(&mut options.zoom_mode)),
-			("Environment effects", Toggle(&mut self.environment_effects, |value| MenuEvent::SetEnvironmentEffects { value })),
+			("Environment effects", Toggle(&mut options.environment_effects, |value| MenuEvent::SetEnvironmentEffects { value })),
 			("Assist mode", Toggle(&mut options.assist_mode, |value| MenuEvent::SetAssistMode { value })),
 			("Step mode", Toggle(&mut options.step_mode, |value| MenuEvent::SetStepMode { value })),
 			("Speedrun mode", Toggle(&mut options.speedrun_mode, |value| MenuEvent::SetSpeedrunMode { value })),

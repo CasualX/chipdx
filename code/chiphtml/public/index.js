@@ -1,11 +1,23 @@
 import { createWasmAPI } from "./shade.js";
 
-const PREFS_KEY = "chipdx-prefs";
+const OPTIONS_KEY = "save/options.json";
 const LEVELSET_KEY_PREFIX = "chipdx-custom-levelset:";
-const DEFAULT_PREFS = {
-	audioEnabled: true,
-	fullscreenEnabled: true,
+// Match chipty::OptionsDto and the five steps in the in-game menu.
+const DEFAULT_OPTIONS = {
+	background_music: true,
+	sound_effects: true,
+	music_volume: 255,
+	sound_volume: 255,
+	perspective: true,
+	zoom_mode: "classic",
+	environment_effects: true,
+	assist_mode: true,
+	step_mode: false,
+	auto_save_replay: false,
+	speedrun_mode: false,
+	developer_mode: false,
 };
+const VOLUME_STEP = 255 / 5;
 
 const INPUT_UP = 1 << 0;
 const INPUT_LEFT = 1 << 1;
@@ -15,6 +27,26 @@ const INPUT_A = 1 << 4;
 const INPUT_B = 1 << 5;
 const INPUT_START = 1 << 6;
 const INPUT_SELECT = 1 << 7;
+
+function readOptions() {
+	let saved = {};
+	try {
+		const value = JSON.parse(localStorage.getItem(OPTIONS_KEY));
+		if (value && typeof value === "object" && !Array.isArray(value)) saved = value;
+	}
+	catch (err) {
+		console.warn("Options read failed", err);
+	}
+	for (const [key, fallback] of Object.entries(DEFAULT_OPTIONS)) {
+		if (typeof saved[key] !== typeof fallback) saved[key] = fallback;
+	}
+	for (const key of ["music_volume", "sound_volume"]) {
+		if (!Number.isInteger(saved[key]) || saved[key] < 0 || saved[key] > 255) saved[key] = 255;
+	}
+	if (!["classic", "wide", "fit"].includes(saved.zoom_mode)) saved.zoom_mode = "classic";
+	saved.shell = { fullscreenEnabled: saved.shell?.fullscreenEnabled !== false };
+	return saved;
+}
 
 function levelSetKey(filename) {
 	const extension = /\.paks$/i.test(filename) ? "paks" : "dat";
@@ -50,7 +82,9 @@ window.chipGame = function chipGame() {
 		loadingPanelFrameWidth: 620,
 		loadingPanelFrameHeight: 0,
 		hasTouchSupport: false,
-		prefs: { ...DEFAULT_PREFS },
+		options: readOptions(),
+		optionsSaveFailed: false,
+		customLevelPayload: null,
 		storagePersistenceStatus: "idle",
 		touchEnabled: false,
 		touchPressed: {
@@ -90,7 +124,6 @@ window.chipGame = function chipGame() {
 		init() {
 			if (this.initialized) return;
 			this.initialized = true;
-			this.loadPrefs();
 			this.initWatchers();
 			this.syncViewportLayout();
 			this.hasTouchSupport = this.detectTouchSupport();
@@ -108,6 +141,9 @@ window.chipGame = function chipGame() {
 			window.addEventListener("hashchange", () => window.location.reload());
 			window.addEventListener("storage", (event) => {
 				if (event.key === null || event.key.startsWith(LEVELSET_KEY_PREFIX)) self.refreshCustomLevelSets();
+				if (!self.gameActive && !self.gameStarting && (event.key === null || event.key === OPTIONS_KEY)) {
+					self.options = readOptions();
+				}
 			});
 			document.addEventListener("fullscreenchange", () => self.updateDisplayModeCta());
 			document.addEventListener("visibilitychange", () => self.syncPageActivity());
@@ -141,7 +177,6 @@ window.chipGame = function chipGame() {
 			});
 			this.$watch("isLandscapeLayout", () => {
 				this.updateDisplayModeCta();
-				this.queueLoadingPanelScaleSync();
 			});
 			this.$watch("loadingProgress", () => this.queueLoadingPanelScaleSync());
 			this.$watch("loadingStatus", () => this.queueLoadingPanelScaleSync());
@@ -166,24 +201,24 @@ window.chipGame = function chipGame() {
 			}
 		},
 
-		loadPrefs() {
-			try {
-				let raw = localStorage.getItem(PREFS_KEY);
-				this.prefs = raw ? JSON.parse(raw) : { ...DEFAULT_PREFS };
-			}
-			catch (err) {
-				console.warn("Prefs read failed", err);
-				this.prefs = { ...DEFAULT_PREFS };
-				return;
-			}
+		volumeLevel(key, enabled) {
+			const volume = this.options[key];
+			return this.options[enabled] && volume ? Math.max(1, Math.round(volume / VOLUME_STEP)) : 0;
 		},
 
-		savePrefs() {
+		setVolume(key, enabled, level) {
+			this.options[key] = level * VOLUME_STEP;
+			this.options[enabled] = level > 0;
+		},
+
+		saveOptions() {
 			try {
-				localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs));
+				localStorage.setItem(OPTIONS_KEY, JSON.stringify(this.options));
+				this.optionsSaveFailed = false;
 			}
 			catch (err) {
-				console.warn("Prefs write failed", err);
+				console.warn("Options write failed", err);
+				this.optionsSaveFailed = true;
 			}
 		},
 
@@ -336,6 +371,7 @@ window.chipGame = function chipGame() {
 
 		syncViewportLayout() {
 			this.isLandscapeLayout = this.isLandscapeViewport();
+			this.queueLoadingPanelScaleSync();
 		},
 
 		queueLoadingPanelScaleSync() {
@@ -756,13 +792,11 @@ window.chipGame = function chipGame() {
 				if (!this.wasmGamePtr) {
 					this.preparePlayInstance();
 				}
-				this.savePrefs();
-				if (this.prefs.fullscreenEnabled) {
-					await this.requestPreferredDisplayMode();
-				}
-				if (this.prefs.audioEnabled) {
-					await this.enableAudio();
-				}
+				// Start both from the Play gesture, even if audio is initially muted.
+				await Promise.all([
+					this.enableAudio(),
+					this.options.shell.fullscreenEnabled && this.requestPreferredDisplayMode(),
+				]);
 				this.gameThinkStartTime = performance.now() + this.replayStartDelayMs;
 				this.gameActive = true;
 			}
@@ -775,6 +809,25 @@ window.chipGame = function chipGame() {
 		},
 
 		preparePlayInstance() {
+			// Both constructors read options, so wait for Play even for standalone links.
+			if (this.customLevelPayload) {
+				const { value, compressed } = this.customLevelPayload;
+				const replayIndex = this.getReplayIndex();
+				this.replayStartDelayMs = replayIndex === null ? 0 : 1000;
+				this.lastWasmError = null;
+				const payload = this.allocWasmBytes(new TextEncoder().encode(value));
+				try {
+					this.wasmGamePtr = this.wasmExports.createCustomPlayLevel(payload.ptr, payload.len, compressed, replayIndex ?? -1);
+				}
+				finally {
+					this.wasmExports.freeBytes(payload.ptr, payload.capacity);
+				}
+				if (!this.wasmGamePtr) {
+					throw this.lastWasmError ?? new Error("Could not create the custom level instance");
+				}
+				return;
+			}
+
 			this.refreshCustomLevelSets();
 			const hash = window.location.hash.startsWith("#?") ? window.location.hash.slice(2) : "";
 			const selected = new URLSearchParams(hash).get("levelset");
@@ -837,8 +890,7 @@ window.chipGame = function chipGame() {
 			if (customLevelLink !== null) {
 				customLevelPayload = await this.fetchCustomLevel(customLevelLink);
 			}
-			const replayIndex = customLevelPayload === null ? null : this.getReplayIndex();
-			this.replayStartDelayMs = replayIndex === null ? 0 : 1000;
+			this.customLevelPayload = customLevelPayload;
 			this.setLoadingStatus("Initializing WebGL...", 0.1);
 			const shade = createWasmAPI(this.$refs.canvas, {
 				alpha: false,
@@ -869,7 +921,6 @@ window.chipGame = function chipGame() {
 			};
 
 			const playSound = (sound_id, volume = 1) => {
-				if (!this.prefs.audioEnabled) return;
 				const ctx = this.ensureAudioContext();
 				if (!ctx) return;
 				const entry = this.soundBank.get(sound_id | 0);
@@ -896,11 +947,6 @@ window.chipGame = function chipGame() {
 
 			let requestedMusicVolume = 0.375;
 			const playMusic = (music_id, volume = 0.375) => {
-				if (!this.prefs.audioEnabled) {
-					this.requestedMusicKey = null;
-					stopMusic();
-					return;
-				}
 				const ctx = this.ensureAudioContext();
 				if (!ctx) return;
 				const id = music_id | 0;
@@ -980,7 +1026,7 @@ window.chipGame = function chipGame() {
 				if (!path || !content_len_ptr) return -1;
 				let content = null;
 				try {
-					content = localStorage.getItem(path);
+					content = path === OPTIONS_KEY ? JSON.stringify(this.options) : localStorage.getItem(path);
 				}
 				catch (err) {
 					console.warn("readFile localStorage failed", err);
@@ -1006,8 +1052,11 @@ window.chipGame = function chipGame() {
 				const path = readUtf8(path_ptr, path_len);
 				if (!path || !content_ptr) return -1;
 				const bytes = new Uint8Array(wasmMemory.buffer, content_ptr, content_len);
-				const content = decoder.decode(bytes);
+				let content = decoder.decode(bytes);
 				try {
+					if (path === OPTIONS_KEY) {
+						content = JSON.stringify({ ...JSON.parse(content), shell: readOptions().shell });
+					}
 					localStorage.setItem(path, content);
 					return 0;
 				}
@@ -1047,21 +1096,6 @@ window.chipGame = function chipGame() {
 			const exports = instance.exports;
 			this.wasmExports = exports;
 			this.wasmMemory = wasmMemory;
-
-			if (customLevelPayload !== null) {
-				this.setLoadingStatus("Loading custom level...", 0.8);
-				this.lastWasmError = null;
-				const payload = this.allocWasmBytes(encoder.encode(customLevelPayload.value));
-				try {
-					this.wasmGamePtr = exports.createCustomPlayLevel(payload.ptr, payload.len, customLevelPayload.compressed, replayIndex ?? -1);
-				}
-				finally {
-					exports.freeBytes(payload.ptr, payload.capacity);
-				}
-				if (!this.wasmGamePtr) {
-					throw this.lastWasmError ?? new Error("Could not create the custom level instance");
-				}
-			}
 
 			this.setLoadingStatus("Ready to play", 1);
 

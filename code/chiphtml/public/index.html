@@ -50,6 +50,47 @@
 				<span id="display-mode-cta-icon" aria-hidden="true">⛶</span>
 				<span>Fullscreen</span>
 			</button>
+			<dialog id="game-options" x-ref="gameOptions" aria-labelledby="game-options-title" @change="saveOptions()">
+				<h2 id="game-options-title">Options</h2>
+				<div class="options-content">
+					<fieldset>
+						<legend>Sound</legend>
+						<template x-for="[key, enabled, title] in [['music_volume', 'background_music', 'Background music'], ['sound_volume', 'sound_effects', 'Sound effects']]" :key="key">
+							<div class="option-row volume-row">
+								<label :for="key" x-text="title"></label>
+								<input type="range" min="0" max="5" step="1" :id="key" :value="volumeLevel(key, enabled)"
+									:aria-valuetext="volumeLevel(key, enabled) ? volumeLevel(key, enabled) + ' of 5' : 'Off'"
+									@input="setVolume(key, enabled, $event.target.valueAsNumber)" />
+								<output :for="key" x-text="volumeLevel(key, enabled) ? volumeLevel(key, enabled) + '/5' : 'Off'"></output>
+							</div>
+						</template>
+					</fieldset>
+					<fieldset>
+						<legend>Display</legend>
+						<label class="option-row">
+							Camera zoom
+							<select x-model="options.zoom_mode">
+								<option value="classic">Classic</option>
+								<option value="wide">Wide</option>
+								<option value="fit">Fit</option>
+							</select>
+						</label>
+						<label class="option-row">Perspective <input type="checkbox" x-model="options.perspective" /></label>
+						<label class="option-row">Environment effects <input type="checkbox" x-model="options.environment_effects" /></label>
+					</fieldset>
+					<fieldset>
+						<legend>Gameplay</legend>
+						<label class="option-row">Assist mode <input type="checkbox" x-model="options.assist_mode" /></label>
+						<label class="option-row">Step mode <input type="checkbox" x-model="options.step_mode" /></label>
+						<label class="option-row">Speedrun mode <input type="checkbox" x-model="options.speedrun_mode" /></label>
+						<label class="option-row">Developer mode <input type="checkbox" x-model="options.developer_mode" /></label>
+					</fieldset>
+				</div>
+				<form method="dialog" class="options-footer">
+					<span role="status" x-show="optionsSaveFailed">Couldn’t save changes. They’ll apply for this session only.</span>
+					<button class="secondary-button" type="submit">Done</button>
+				</form>
+			</dialog>
 			<dialog id="levelset-manager" x-ref="levelSetManager" aria-labelledby="levelset-manager-title">
 				<h2 id="levelset-manager-title">Custom Levelsets</h2>
 				<div class="levelset-content">
@@ -150,13 +191,9 @@
 						</div>
 						<div id="session-footer">
 							<div id="session-options">
-								<label class="option-toggle">
-									<input type="checkbox" x-model="prefs.audioEnabled" />
-									<span class="option-toggle-ui"><svg viewBox="0 0 24 24"><use href="#icon-check"></use></svg></span>
-									<span>Audio</span>
-								</label>
-								<label class="option-toggle">
-									<input type="checkbox" x-model="prefs.fullscreenEnabled" @change="savePrefs()" />
+								<button id="options-button" class="secondary-button" type="button" aria-haspopup="dialog" :disabled="gameStarting" @click="$refs.gameOptions.showModal()">Options</button>
+								<label class="option-toggle" @change="saveOptions()">
+									<input type="checkbox" x-model="options.shell.fullscreenEnabled" :disabled="gameStarting" />
 									<span class="option-toggle-ui"><svg viewBox="0 0 24 24"><use href="#icon-check"></use></svg></span>
 									<span>Fullscreen</span>
 								</label>

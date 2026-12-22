@@ -16,7 +16,7 @@ pub struct FxState {
 	pub dt: f64,
 	pub random: Random,
 	pub render: render::RenderState,
-	pub environment_effects: Option<bool>,
+	pub environment_effects: bool,
 
 	pub game_objects: HashMap<chipcore::EntityHandle, render::ObjectHandle>,
 	pub hidden_objects: HashMap<chipcore::EntityHandle, render::ObjectHandle>,
@@ -270,7 +270,7 @@ impl FxState {
 		let camera = self.camera.setup(resx.viewport.size());
 		self.draw_shadow_map(g, resx, &camera);
 		let vision_clip = self.camera.vision_clip();
-		let environment_effects = self.environment_effects.unwrap_or(resx.environment_effects_default);
+		let environment_effects = self.environment_effects;
 		self.render.draw(g, resx, &camera, time, vision_clip, environment_effects);
 
 		if self.hud_enabled {

@@ -26,7 +26,6 @@ pub struct SaveData {
 	pub ephemeral: bool,
 	pub show_hidden_levels: bool,
 	pub segmented_speedrun: bool,
-	pub options: chipty::OptionsDto,
 }
 
 impl SaveData {
@@ -133,7 +132,6 @@ impl SaveData {
 				steps: self.high_scores.steps.iter().enumerate().filter(|(_, &v)| v >= 0).map(|(i, &v)| (level_set.levels[i].name.clone(), v)).collect(),
 				attempts: self.high_scores.attempts.iter().enumerate().filter(|(_, &v)| v > 0).map(|(i, &v)| (level_set.levels[i].name.clone(), v)).collect(),
 			},
-			options: self.options.clone(),
 		};
 
 		let content = serde_json::to_string_pretty(&save_data).unwrap();
@@ -161,7 +159,6 @@ fn fresh(level_set: &LevelSet, ephemeral: bool) -> SaveData {
 		ephemeral,
 		show_hidden_levels: level_set.unlock_all_levels,
 		segmented_speedrun: false,
-		options: chipty::OptionsDto::default(),
 	};
 	if let Some(first) = this.unlocked_levels.first_mut() {
 		*first = true;
@@ -198,8 +195,6 @@ fn from_save_file(level_set: &LevelSet, dto: &SaveFileDto) -> SaveData {
 			this.current_level = level_number;
 		}
 	}
-
-	this.options = dto.options.clone();
 
 	for level_index in dto.unlocked_levels.iter().filter_map(|level_name| level_set.get_level_index(level_name)) {
 		this.unlocked_levels[level_index] = true;

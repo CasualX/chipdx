@@ -67,8 +67,9 @@ Your files are stored in `~/.local/share/chipdx/` by default:
 
 | File or folder | Purpose |
 | --- | --- |
-| `chipdx.ini` | Game and editor settings |
-| `save/` | Game progress and records |
+| `chipdx.ini` | Game defaults and editor settings |
+| `save/options.json` | Player options shared across levelsets |
+| `save/<levelset>/` | Game progress and records for one levelset |
 | `levelsets/` | Additional levelsets: put downloaded `.dat` files here |
 
 If you have set `XDG_DATA_HOME`, the location is `$XDG_DATA_HOME/chipdx/` instead.

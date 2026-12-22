@@ -126,10 +126,9 @@ body::before {
 	line-height: 1;
 }
 
-#levelset-manager {
+dialog {
 	width: min(480px, calc(100% - 24px));
-	inset-block-end: calc(40px + env(safe-area-inset-bottom, 0px));
-	max-height: calc(100% - 64px - env(safe-area-inset-bottom, 0px));
+	max-height: calc(100% - 24px);
 	padding: 16px;
 	border: 1px solid rgba(148, 163, 184, 0.24);
 	border-radius: 4px;
@@ -138,19 +137,147 @@ body::before {
 	box-shadow: 0 24px 64px rgba(2, 6, 23, 0.6);
 }
 
-#levelset-manager::backdrop {
+dialog::backdrop {
 	background: rgba(2, 6, 23, 0.68);
 }
 
-#levelset-manager[open] {
+dialog[open] {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 }
 
-#levelset-manager h2 {
+dialog h2 {
 	margin: 0;
 	font-size: 20px;
+}
+
+#game-options {
+	padding: 20px;
+}
+
+.options-content {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding-inline: 4px;
+}
+
+.options-content fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.options-content fieldset + fieldset {
+	margin-top: 12px;
+}
+
+.options-content legend {
+	padding: 0;
+	color: #fdba74;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.option-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 44px;
+	font-size: 15px;
+	cursor: pointer;
+}
+
+.option-row + .option-row {
+	border-top: 1px solid #202b40;
+}
+
+.option-row input {
+	accent-color: #fb923c;
+	margin: 0;
+	cursor: pointer;
+}
+
+.option-row input[type="checkbox"] {
+	width: 22px;
+	height: 22px;
+}
+
+.option-row select {
+	font: inherit;
+	font-size: 16px;
+	color: var(--text);
+	background: #17233a;
+	border: 1px solid #64748b;
+	border-radius: 4px;
+	padding: 6px 10px;
+	cursor: pointer;
+}
+
+.volume-row {
+	display: grid;
+	grid-template-columns: 1fr 40% 3ch;
+	cursor: auto;
+}
+
+.volume-row input {
+	width: 100%;
+	min-width: 0;
+	height: 36px;
+}
+
+.volume-row output {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.options-footer {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	font-size: 14px;
+}
+
+.options-footer button {
+	margin-left: auto;
+	padding-inline: 24px;
+	background: #fb923c;
+	color: #0b1224;
+	font-weight: 700;
+}
+
+.options-footer button:hover {
+	background: #fdba74;
+}
+
+#game-options :focus-visible,
+#options-button:focus-visible,
+.option-toggle input:focus-visible + .option-toggle-ui {
+	outline: 2px solid #7dd3fc;
+	outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+	#game-options {
+		padding: 14px;
+	}
+
+	.volume-row {
+		grid-template-columns: 1fr 3ch;
+		gap: 0;
+		padding-top: 6px;
+	}
+
+	.volume-row input {
+		grid-area: 2 / 1 / 3 / -1;
+	}
+}
+
+#levelset-manager {
+	inset-block-end: calc(40px + env(safe-area-inset-bottom, 0px));
+	max-height: calc(100% - 64px - env(safe-area-inset-bottom, 0px));
 }
 
 .levelset-content {
@@ -531,6 +658,14 @@ body::before {
 
 #session-actions {
 	margin-left: auto;
+}
+
+/* The launcher scales the entire panel down to fit small screens. */
+@media (max-width: 700px), (max-height: 425px) {
+	#session-footer :is(button, .option-toggle) {
+		min-height: 60px;
+		font-size: 17px;
+	}
 }
 
 @media (orientation: landscape) {

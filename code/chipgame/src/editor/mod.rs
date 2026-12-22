@@ -189,6 +189,7 @@ impl EditorState {
 				let level_dto = serde_json::from_str(&level).unwrap();
 				let mut fx = fx::FxState::new(0, &level_dto, chipcore::RngSeed::System, crate::play::tile_gfx);
 				fx.time = s.fx.time;
+				fx.environment_effects = s.fx.environment_effects;
 				let edit_view = s.fx.camera.save_state();
 
 				fx.camera.set_perspective(true);

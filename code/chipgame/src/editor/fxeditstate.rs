@@ -7,10 +7,11 @@ pub struct FxEditState {
 	pub dt: f64,
 	pub random: fx::Random,
 	pub tiles: render::TileGfxFn,
+	pub environment_effects: bool,
 }
 
 impl FxEditState {
-	pub fn new(edit: chipcore::EditState, tiles: render::TileGfxFn) -> Box<FxEditState> {
+	pub fn new(edit: chipcore::EditState, tiles: render::TileGfxFn, environment_effects: bool) -> Box<FxEditState> {
 		let mut fx = Box::new(FxEditState {
 			edit,
 			camera: fx::PlayCamera::default(),
@@ -18,6 +19,7 @@ impl FxEditState {
 			dt: 0.0,
 			random: fx::Random::default(),
 			tiles,
+			environment_effects,
 		});
 		fx.init_camera();
 		fx
@@ -157,7 +159,7 @@ impl FxEditState {
 
 		render::draw_terrain(g, &mut cv, camera, resx, Vec2(self.edit.width, self.edit.height),
 			|pos| self.edit.get_terrain(pos), |terrain, frame| ((self.tiles)(terrain), terrain_frame(terrain, frame)),
-			render::FieldPass::scene(resx.environment_effects_default), self.time);
+			render::FieldPass::scene(self.environment_effects), self.time);
 		self.draw_terrain_overlays(&mut cv, resx, camera);
 		cv.draw(g);
 

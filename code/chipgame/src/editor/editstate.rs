@@ -22,7 +22,8 @@ impl EditorEditState {
 		let mut level_dto: LevelDto = serde_json::from_str(json).unwrap();
 		level_dto.normalize();
 
-		let fx = FxEditState::new(chipcore::EditState::from_level_dto(&level_dto), tiles::tile_gfx);
+		let options = crate::play::load_options();
+		let fx = FxEditState::new(chipcore::EditState::from_level_dto(&level_dto), tiles::tile_gfx, options.environment_effects);
 
 		// Reset history to the freshly loaded level
 		let history = History::new(json.to_string());
@@ -43,7 +44,7 @@ impl EditorEditState {
 
 		// Reload the level but keep the camera position
 		let old_cam = self.fx.camera.clone();
-		self.fx = FxEditState::new(chipcore::EditState::from_level_dto(&level_dto), tiles::tile_gfx);
+		self.fx = FxEditState::new(chipcore::EditState::from_level_dto(&level_dto), tiles::tile_gfx, self.fx.environment_effects);
 		self.fx.camera = old_cam;
 	}
 	pub fn save_level_dto(&self) -> chipty::LevelDto {

@@ -56,7 +56,6 @@ pub struct Config {
 	pub multisampling: u8,
 	pub render_scale: f32,
 	pub post_process: PostProcess,
-	pub environment_effects: bool,
 	pub auto_play_embedded_replay: bool,
 	pub sound_fx: HashMap<chipty::SoundFx, String>,
 	pub music: HashMap<chipty::MusicId, String>,
@@ -84,7 +83,6 @@ impl Config {
 		let mut multisampling = 0;
 		let mut render_scale = 1.0f32;
 		let mut post_process = PostProcess::None;
-		let mut environment_effects = true;
 		let mut auto_play_embedded_replay = false;
 		let mut sound_fx: HashMap<chipty::SoundFx, String> = HashMap::new();
 		let mut music: HashMap<chipty::MusicId, String> = HashMap::new();
@@ -119,7 +117,6 @@ impl Config {
 								_ => PostProcess::None,
 							};
 						}
-						"EnvironmentEffects" => { if let Ok(v) = value.parse::<bool>() { environment_effects = v; } }
 						"AutoPlayEmbeddedReplay" => { if let Ok(v) = value.parse::<bool>() { auto_play_embedded_replay = v; } }
 						_ => {}
 					},
@@ -207,7 +204,6 @@ impl Config {
 			vsync,
 			max_fps,
 			post_process,
-			environment_effects,
 			auto_play_embedded_replay,
 			sound_fx,
 			music,
