@@ -155,16 +155,15 @@ impl EditorEditState {
 			}
 		}
 
-		render::drawbg(g, resx);
 		self.fx.draw(g, resx, time);
 
 		let cam = self.fx.camera.setup(self.screen_size);
 
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
-			color: &[resx.backcolor()],
-			levels: None,
-			depth: Some(resx.backdepth()),
+			color: &[resx.color()],
+			depth: Some(resx.depth()),
+			..Default::default()
 		});
 
 		let p = self.mouse_pos; {

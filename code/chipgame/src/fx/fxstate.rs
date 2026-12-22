@@ -274,11 +274,10 @@ impl FxState {
 		self.render.draw(g, resx, &camera, time, vision_clip, environment_effects);
 
 		if self.hud_enabled {
-			g.begin(&shade::BeginArgs::Immediate {
+			g.begin(&shade::BeginArgs {
 				viewport: resx.viewport,
-				color: &[resx.backcolor()],
-				levels: None,
-				depth: Some(resx.backdepth()),
+				color: &[resx.color()],
+				..Default::default()
 			});
 			self.render_ui(g, resx, time);
 			g.end();
@@ -443,11 +442,10 @@ impl FxState {
 		let camera = self.shadow_camera(viewport, scene_camera);
 		self.render.light_matrix = camera.view_proj;
 
-		g.begin(&shade::BeginArgs::Immediate {
-			color: &[],
-			levels: None,
-			depth: Some(self.render.shadow_map()),
+		g.begin(&shade::BeginArgs {
 			viewport,
+			depth: Some(self.render.shadow_map()),
+			..Default::default()
 		});
 		g.clear(&shade::ClearArgs {
 			depth: Some(1.0),
@@ -470,11 +468,10 @@ impl FxState {
 			bottom_right: shade::d2::TexturedTemplate { uv: Vec2(1.0, 0.0), color },
 		};
 
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
-			color: &[resx.backcolor()],
-			levels: None,
-			depth: None,
+			color: &[resx.color()],
+			..Default::default()
 		});
 		let mut cv = shade::d2::TexturedBuffer::new();
 		cv.blend_mode = shade::BlendMode::Solid;

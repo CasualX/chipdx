@@ -43,10 +43,9 @@ fn compile_static_shader(g: &mut dyn shade::IGraphics, name: &'static str, sourc
 	g.shader_compile(&mut interface, name, &[])
 }
 
-pub struct PostProcessEffect {
-	pub quad: shade::d2::PostProcessQuad,
-	pub shader_copy: Box<dyn shade::ShaderProgram>,
-	pub shader_crt: Box<dyn shade::ShaderProgram>,
+struct Crt {
+	shader: Box<dyn shade::ShaderProgram>,
+	target: Option<Box<dyn shade::Texture2D>>,
 }
 
 pub struct Resources {
@@ -59,7 +58,6 @@ pub struct Resources {
 	pub shader_shadowmap: Box<dyn shade::ShaderProgram>,
 	pub shader_environment: Box<dyn shade::ShaderProgram>,
 	pub shader2d_pixelart: Box<dyn shade::ShaderProgram>,
-	pub backbuffer_viewport: Bounds2i,
 
 	pub colorshader: Box<dyn shade::ShaderProgram>,
 	pub uishader: Box<dyn shade::ShaderProgram>,
@@ -68,12 +66,15 @@ pub struct Resources {
 
 	pub font: shade::d2::FontResource<shade::atlas::Font>,
 
-	pub backcolor: Option<Box<dyn shade::Texture2D>>,
-	pub backdepth: Option<Box<dyn shade::Texture2D>>,
+	/// Scene and UI resolution, including RenderScale.
 	pub viewport: Bounds2i,
-	pub pp: PostProcessEffect,
-	pub post_process: crate::config::PostProcess,
-	pub renderscale: f32,
+	pub(crate) multisampling: u8,
+	pub(crate) quad: shade::d2::PostProcessQuad,
+	render_scale: f32,
+	color: Option<Box<dyn shade::Texture2D>>,
+	depth: Option<Box<dyn shade::Texture2D>>,
+	output_viewport: Bounds2i,
+	crt: Option<Crt>,
 }
 
 #[track_caller]
@@ -89,12 +90,12 @@ fn load_png(
 }
 
 impl Resources {
-	pub fn backcolor(&self) -> &dyn shade::Texture2D {
-		&**self.backcolor.as_ref().expect("back color texture has not been created")
+	pub(crate) fn color(&self) -> &dyn shade::Texture2D {
+		self.color.as_deref().expect("Call Resources::resize before drawing")
 	}
 
-	pub fn backdepth(&self) -> &dyn shade::Texture2D {
-		&**self.backdepth.as_ref().expect("back depth texture has not been created")
+	pub(crate) fn depth(&self) -> &dyn shade::Texture2D {
+		self.depth.as_deref().expect("Call Resources::resize before drawing")
 	}
 
 	pub fn font_size(&self) -> f32 {
@@ -150,7 +151,6 @@ impl Resources {
 			shader_shadowmap: shaders.remove("PixelArtShadowMap").expect("PixelArtShadowMap shader is not configured"),
 			shader_environment: compile_static_shader(g, "lighting.glsl", include_str!("../render/lighting.glsl")),
 			shader2d_pixelart: compile_static_shader(g, "pixelart.glsl", shade::shaders::PIXELART),
-			backbuffer_viewport: Bounds2i::ZERO,
 
 			colorshader: shaders.remove("Color").expect("Color shader is not configured"),
 			uishader: shaders.remove("UI").expect("UI shader is not configured"),
@@ -159,79 +159,83 @@ impl Resources {
 
 			font,
 
-			backcolor: None,
-			backdepth: None,
 			viewport: Bounds2i::ZERO,
-			pp: PostProcessEffect {
-				quad: shade::d2::PostProcessQuad::create(g),
-				shader_copy: compile_static_shader(g, "post_process.copy.glsl", shade::shaders::POST_PROCESS_COPY),
-				shader_crt: compile_static_shader(g, "post_process.crt.glsl", shade::shaders::POST_PROCESS_CRT),
-			},
-			post_process: config.post_process,
-			renderscale: config.render_scale,
+			multisampling: config.multisampling,
+			quad: shade::d2::PostProcessQuad::create(g),
+			render_scale: config.render_scale,
+			color: None,
+			depth: None,
+			output_viewport: Bounds2i::ZERO,
+			crt: (config.post_process == crate::config::PostProcess::Crt).then(|| Crt {
+				shader: compile_static_shader(g, "post_process.crt.glsl", shade::shaders::POST_PROCESS_CRT),
+				target: None,
+			}),
 		}
 	}
 
-	pub fn update_back(&mut self, g: &mut dyn shade::IGraphics) {
-		let width = (self.backbuffer_viewport.width() as f32 * self.renderscale) as i32;
-		let height = (self.backbuffer_viewport.height() as f32 * self.renderscale) as i32;
-		self.viewport = Bounds2!(0, 0, width, height);
+	/// Set the output size in physical pixels before the first draw and after a resize.
+	pub fn resize(&mut self, g: &mut dyn shade::IGraphics, width: i32, height: i32) {
+		let output = Bounds2::vec(Vec2(width.max(1), height.max(1)));
+		if self.output_viewport == output {
+			return;
+		}
+		self.output_viewport = output;
+		let width = ((output.width() as f32 * self.render_scale) as i32).max(1);
+		let height = ((output.height() as f32 * self.render_scale) as i32).max(1);
+		self.viewport = Bounds2::vec(Vec2(width, height));
+
 		let color_info = shade::Texture2DInfo {
 			width,
 			height,
 			format: shade::TextureFormat::SRGBA8,
 			props: shade::TextureProps {
-				mip_levels: 1,
 				usage: shade::TextureUsage!(SAMPLED | COLOR_TARGET),
-				filter_min: shade::TextureFilter::Linear,
-				filter_mag: shade::TextureFilter::Linear,
-				wrap_u: shade::TextureWrap::Edge,
-				wrap_v: shade::TextureWrap::Edge,
 				..Default::default()
 			}
 		};
-		g.texture2d_ensure(&mut self.backcolor, &color_info);
-		let depth_info = shade::Texture2DInfo {
+		g.texture2d_ensure(&mut self.color, &color_info);
+		g.texture2d_ensure(&mut self.depth, &shade::Texture2DInfo {
 			width,
 			height,
 			format: shade::TextureFormat::Depth24,
 			props: shade::TextureProps {
-				mip_levels: 1,
 				usage: shade::TextureUsage!(SAMPLED | DEPTH_STENCIL_TARGET),
 				filter_min: shade::TextureFilter::Nearest,
 				filter_mag: shade::TextureFilter::Nearest,
-				wrap_u: shade::TextureWrap::Edge,
-				wrap_v: shade::TextureWrap::Edge,
 				..Default::default()
 			}
-		};
-		g.texture2d_ensure(&mut self.backdepth, &depth_info);
+		});
+		if let Some(crt) = &mut self.crt {
+			// CRT scanlines are evaluated at presentation resolution.
+			g.texture2d_ensure(&mut crt.target, &shade::Texture2DInfo {
+				width: output.width(),
+				height: output.height(),
+				..color_info
+			});
+		}
 	}
 
 	pub fn present(&self, g: &mut dyn shade::IGraphics, time: f64) {
-		g.begin(&shade::BeginArgs::BackBuffer {
-			viewport: self.backbuffer_viewport,
-		});
-		match self.post_process {
-			crate::config::PostProcess::None => {
-				self.pp.quad.draw(g, &*self.pp.shader_copy, shade::BlendMode::Solid, &[
-					&shade::shaders::PostProcessCopyUniforms {
-						texture: self.backcolor(),
-					}
-				]);
-			}
-			crate::config::PostProcess::Crt => {
-				self.pp.quad.draw(g, &*self.pp.shader_crt, shade::BlendMode::Solid, &[
-					&shade::shaders::PostProcessCrtUniforms {
-						texture: self.backcolor(),
-						scanline_count: self.viewport.height() as f32 * 0.25,
-						rgb_shift: 0.0,
-						time: time as f32,
-						..Default::default()
-					}
-				]);
-			}
+		let mut texture = self.color();
+		if let Some(crt) = &self.crt {
+			let target = crt.target.as_deref().unwrap();
+			g.begin(&shade::BeginArgs {
+				viewport: self.output_viewport,
+				color: &[target],
+				..Default::default()
+			});
+			self.quad.draw(g, &*crt.shader, shade::BlendMode::Solid, &[
+				&shade::shaders::PostProcessCrtUniforms {
+					texture,
+					scanline_count: self.viewport.height() as f32 * 0.25,
+					rgb_shift: 0.0,
+					time: time as f32,
+					..Default::default()
+				}
+			]);
+			g.end();
+			texture = target;
 		}
-		g.end();
+		g.present(texture, self.output_viewport);
 	}
 }

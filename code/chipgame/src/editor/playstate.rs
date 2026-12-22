@@ -37,7 +37,6 @@ impl EditorPlayState {
 		self.fx.think(&input, false);
 	}
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, time: f64) {
-		render::drawbg(g, resx);
 		self.fx.draw(g, resx, time);
 	}
 	pub fn save_replay(&mut self) {

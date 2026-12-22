@@ -33,9 +33,7 @@ fn create_graphics_resources(
 	let key = paks::Key::default();
 	let paks = paks::BundleReader::open(&DATA_PAK, key).expect("Failed to open data.paks");
 	let fs = chipgame::FileSystem::Bundle(paks);
-	let mut graphics = shade::webgl::WebGLGraphics::new(shade::webgl::WebGLConfig {
-		srgb: false,
-	});
+	let mut graphics = shade::webgl::WebGLGraphics::new();
 	let resx = chipgame::fx::Resources::load(&fs, config, &mut graphics);
 	(graphics, resx)
 }

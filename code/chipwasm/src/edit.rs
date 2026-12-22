@@ -75,8 +75,7 @@ pub extern "C" fn drawEditorInstance(instance: *mut EditorInstance, time: f64, w
 		return;
 	}
 	let instance = unsafe { &mut *instance };
-	instance.resx.backbuffer_viewport.maxs = cvmath::Vec2i(width, height);
-	instance.resx.update_back(&mut instance.graphics);
+	instance.resx.resize(&mut instance.graphics, width, height);
 	instance.editor.set_screen_size(width, height);
 	instance.editor.draw(&mut instance.graphics, &instance.resx, time);
 	instance.resx.present(&mut instance.graphics, time);

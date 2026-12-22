@@ -262,8 +262,7 @@ pub extern "C" fn thinkPlayInstance(instance: *mut PlayInstance, buttons: u8) {
 #[no_mangle]
 pub extern "C" fn drawPlayInstance(instance: *mut PlayInstance, time: f64, width: i32, height: i32) {
 	let instance = unsafe { &mut *instance };
-	instance.resx.backbuffer_viewport.maxs = cvmath::Vec2i(width, height);
-	instance.resx.update_back(&mut instance.graphics);
+	instance.resx.resize(&mut instance.graphics, width, height);
 	instance.play.draw(&mut instance.graphics, &instance.resx, time);
 	instance.resx.present(&mut instance.graphics, time);
 	instance.play.metrics = instance.graphics.get_draw_metrics(true);

@@ -278,9 +278,8 @@ impl Instance {
 		self.graphics = None;
 
 		let fs = build_data_fs();
-		let mut graphics = shade::gl::GlGraphics::new(shade::gl::GlConfig { srgb: false });
-		let mut resx = chipgame::fx::Resources::load(&fs, &self.config, &mut graphics);
-		resx.backbuffer_viewport.maxs = cvmath::Vec2i(self.width.max(1), self.height.max(1));
+		let mut graphics = shade::gl::GlGraphics::new();
+		let resx = chipgame::fx::Resources::load(&fs, &self.config, &mut graphics);
 
 		let mut play = chipgame::play::PlayState::new(&self.config);
 		load_curated_levelsets(&mut play);
@@ -359,9 +358,6 @@ extern "system" fn native_on_surface_changed(_env: JNIEnv, _class: JClass, handl
 	let Some(instance) = unsafe_as_instance(handle) else { return };
 	instance.width = width.max(1);
 	instance.height = height.max(1);
-	if let Some(resx) = &mut instance.resx {
-		resx.backbuffer_viewport.maxs = cvmath::Vec2i(instance.width, instance.height);
-	}
 }
 
 extern "system" fn native_set_buttons(_env: JNIEnv, _class: JClass, handle: jlong, buttons: jint) {
@@ -391,8 +387,7 @@ extern "system" fn native_frame(_env: JNIEnv, _class: JClass, handle: jlong, fra
 
 	let graphics = instance.graphics.as_mut().unwrap();
 	let resx = instance.resx.as_mut().unwrap();
-	resx.backbuffer_viewport.maxs = cvmath::Vec2i(instance.width, instance.height);
-	resx.update_back(graphics);
+	resx.resize(graphics, instance.width, instance.height);
 	let time = frame_time_nanos as f64 / NANOS_PER_SECOND as f64;
 	instance.play.draw(graphics, resx, time);
 	resx.present(graphics, time);

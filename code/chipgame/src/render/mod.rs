@@ -30,13 +30,7 @@ pub struct TileGfx {
 
 pub type TileGfxFn = fn(chipty::Terrain) -> TileGfx;
 
-pub fn drawbg(g: &mut dyn shade::IGraphics, resx: &Resources) {
-	g.begin(&shade::BeginArgs::Immediate {
-		viewport: resx.viewport,
-		color: &[resx.backcolor()],
-		levels: None,
-		depth: Some(resx.backdepth()),
-	});
+pub(crate) fn draw_background(g: &mut dyn shade::IGraphics, resx: &Resources) {
 	let mut cv = shade::im::DrawBuilder::<render::Vertex, render::Uniform>::new();
 	cv.depth_test = None;
 	cv.cull_mode = None;
@@ -65,8 +59,6 @@ pub fn drawbg(g: &mut dyn shade::IGraphics, resx: &Resources) {
 		]);
 	}
 	cv.draw(g);
-	g.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
-	g.end();
 }
 
 struct SpriteUV {

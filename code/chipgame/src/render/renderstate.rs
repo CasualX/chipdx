@@ -89,13 +89,16 @@ impl RenderState {
 	}
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>, environment_effects: bool) {
 		self.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_effects);
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
-			color: &[resx.backcolor()],
-			levels: None,
-			depth: Some(resx.backdepth()),
+			color: &[resx.color()],
+			depth: Some(resx.depth()),
+			samples: resx.multisampling,
+			..Default::default()
 		});
 
+		g.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
+		draw_background(g, resx);
 		self.draw_field(g, resx, camera, time, FieldPass::scene(environment_effects), vision_clip);
 		self.draw_effects(g, resx, camera, time, vision_clip);
 

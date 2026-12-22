@@ -101,11 +101,10 @@ impl LightMap {
 		};
 		g.texture2d_ensure(&mut self.texture, &info);
 		let texture = self.texture.as_deref().unwrap();
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: Bounds2::vec(size),
 			color: &[texture],
-			levels: None,
-			depth: None,
+			..Default::default()
 		});
 		g.clear(&shade::ClearArgs { color: Some(Vec4f::ZERO), ..Default::default() });
 		for lights in self.lights.chunks(u16::MAX as usize / 4) {

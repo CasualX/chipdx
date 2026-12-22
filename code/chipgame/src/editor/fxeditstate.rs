@@ -90,12 +90,15 @@ impl FxEditState {
 
 		let camera = self.camera.setup(resx.viewport.size());
 
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
-			color: &[resx.backcolor()],
-			levels: None,
-			depth: Some(resx.backdepth()),
+			color: &[resx.color()],
+			depth: Some(resx.depth()),
+			samples: resx.multisampling,
+			..Default::default()
 		});
+		g.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
+		render::draw_background(g, resx);
 		self.draw_grid(g, resx, &camera);
 		self.draw_field(g, resx, &camera);
 		g.end();

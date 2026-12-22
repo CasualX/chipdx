@@ -16,7 +16,6 @@ const NANOS_PER_SECOND: f64 = 1_000_000_000.0;
 const FRAME_TIME: time::Duration = time::Duration::from_nanos((NANOS_PER_SECOND / chipcore::FPS as f64) as u64);
 
 struct AppStuff {
-	size: winit::dpi::PhysicalSize<u32>,
 	resx: chipgame::fx::Resources,
 	g: shade::gl::GlGraphics,
 	context: glutin::context::PossiblyCurrentContext,
@@ -37,11 +36,7 @@ impl AppStuff {
 		use glutin::surface::{SurfaceAttributesBuilder, SwapInterval, WindowSurface};
 		use raw_window_handle::HasWindowHandle;
 
-		let mut template = ConfigTemplateBuilder::new().with_alpha_size(8);
-		if config.multisampling > 0 {
-			template = template.with_multisampling(config.multisampling);
-		}
-
+		let template = ConfigTemplateBuilder::new().with_alpha_size(8);
 		let size = winit::dpi::PhysicalSize::new(800, 600);
 
 		#[cfg(windows)]
@@ -57,13 +52,6 @@ impl AppStuff {
 			.with_title("ChipEdit")
 			.with_inner_size(size);
 
-		fn config_picker(mut configs: impl Iterator<Item = glutin::config::Config>, samples: u8) -> Option<glutin::config::Config> {
-			configs
-				// Glutin's sample constraint is a minimum; zero leaves it unspecified.
-				// Require the configured count explicitly in both cases.
-				.find(|c| c.srgb_capable() && c.num_samples() == samples)
-		}
-
 		let display_builder = glutin_winit::DisplayBuilder::new();
 		// Mesa's GLX path can lack sRGB configs under Xvfb without GPU devices.
 		// Prefer EGL on Linux, retaining GLX as a fallback.
@@ -72,8 +60,11 @@ impl AppStuff {
 
 		let (window, gl_config) = display_builder
 			.with_window_attributes(Some(window_attributes))
-			.build(event_loop, template, |configs| config_picker(configs, config.multisampling)
-				.unwrap_or_else(|| panic!("No suitable sRGB GL configuration for Multisampling={}", config.multisampling)))
+			.build(event_loop, template, |mut configs| {
+				// MSAA belongs to the offscreen scene pass. Presentation may scale.
+				configs.find(|c| c.srgb_capable() && c.num_samples() == 0)
+					.expect("No single-sampled sRGB GL configuration")
+			})
 			.expect("Failed to build window and GL config");
 
 		let window = window.expect("DisplayBuilder did not build a Window");
@@ -92,6 +83,7 @@ impl AppStuff {
 			gl_display.create_context(&gl_config, &context_attributes)
 		}.expect("Failed to create GL context");
 
+		let size = window.inner_size();
 		let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().with_srgb(Some(true)).build(
 			raw_window_handle,
 			NonZeroU32::new(size.width.max(1)).unwrap(),
@@ -119,13 +111,12 @@ impl AppStuff {
 		});
 
 		// Now that GL is ready, create graphics and resources
-		let mut g = shade::gl::GlGraphics::new(shade::gl::GlConfig { srgb: true, ..Default::default() });
+		let mut g = shade::gl::GlGraphics::new();
 		let mut resx = chipgame::fx::Resources::load(fs, config, &mut g);
-		resx.backbuffer_viewport.maxs = [size.width as i32, size.height as i32].into();
-		resx.viewport = resx.backbuffer_viewport;
+		resx.resize(&mut g, size.width as i32, size.height as i32);
 
 		let cursor = winit::window::CursorIcon::Default;
-		Box::new(AppStuff { size, window, cursor, surface, context, g, resx })
+		Box::new(AppStuff { window, cursor, surface, context, g, resx })
 	}
 
 	fn set_fullscreen(&self, fullscreen: bool, mode: chipgame::config::FullscreenMode) {
@@ -232,7 +223,6 @@ fn main() {
 	// App state
 	let mut app: Option<Box<AppStuff>> = None;
 	let mut editor = editor::EditorState::new(include_str!("template.json"));
-	editor.set_screen_size(800, 600);
 	let mut saved_level: Option<String> = None;
 
 	let mut shift_held = false;
@@ -260,6 +250,7 @@ fn main() {
 					let built = AppStuff::new(event_loop, &fs, &config);
 
 					// Window title and initial level
+					editor.set_screen_size(built.resx.viewport.width(), built.resx.viewport.height());
 					built.window.set_title("ChipEdit - (unsaved)");
 					app = Some(built);
 
@@ -276,11 +267,10 @@ fn main() {
 					if let Some(app) = app.as_deref_mut() {
 						let width = NonZeroU32::new(new_size.width.max(1)).unwrap();
 						let height = NonZeroU32::new(new_size.height.max(1)).unwrap();
-						app.size = new_size;
 						app.surface.resize(&app.context, width, height);
-						app.resx.backbuffer_viewport.maxs = [app.size.width as i32, app.size.height as i32].into();
+						app.resx.resize(&mut app.g, width.get() as i32, height.get() as i32);
+						editor.set_screen_size(width.get() as i32, height.get() as i32);
 					}
-					editor.set_screen_size(new_size.width as i32, new_size.height as i32);
 				}
 				WindowEvent::CloseRequested => {
 					let current_level = editor.save_level();
@@ -574,7 +564,6 @@ fn main() {
 						if let Some(ap) = &mut ap { ap.play_music(music); }
 
 						let time = time_base.elapsed().as_secs_f64();
-						app.resx.update_back(&mut app.g);
 						editor.draw(&mut app.g, &app.resx, time);
 						app.resx.present(&mut app.g, time);
 

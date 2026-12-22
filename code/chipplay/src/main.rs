@@ -15,7 +15,6 @@ const NANOS_PER_SECOND: f64 = 1_000_000_000.0;
 const FRAME_TIME: time::Duration = time::Duration::from_nanos((NANOS_PER_SECOND / chipcore::FPS as f64) as u64);
 
 struct AppStuff {
-	size: winit::dpi::PhysicalSize<u32>,
 	resx: chipgame::fx::Resources,
 	g: shade::gl::GlGraphics,
 	context: glutin::context::PossiblyCurrentContext,
@@ -35,11 +34,7 @@ impl AppStuff {
 		use glutin::surface::{SurfaceAttributesBuilder, SwapInterval, WindowSurface};
 		use raw_window_handle::HasWindowHandle;
 
-		let mut template = ConfigTemplateBuilder::new().with_alpha_size(8);
-		if config.multisampling > 0 {
-			template = template.with_multisampling(config.multisampling);
-		}
-
+		let template = ConfigTemplateBuilder::new().with_alpha_size(8);
 		let size = winit::dpi::PhysicalSize::new(800, 600);
 
 		#[cfg(windows)]
@@ -56,13 +51,6 @@ impl AppStuff {
 			.with_title("Chip's Challenge DX")
 			.with_inner_size(size);
 
-		fn config_picker(mut configs: impl Iterator<Item = glutin::config::Config>, samples: u8) -> Option<glutin::config::Config> {
-			configs
-				// Glutin's sample constraint is a minimum; zero leaves it unspecified.
-				// Require the configured count explicitly in both cases.
-				.find(|c| c.srgb_capable() && c.num_samples() == samples)
-		}
-
 		let display_builder = glutin_winit::DisplayBuilder::new();
 		// Mesa's GLX path can lack sRGB configs under Xvfb without GPU devices.
 		// Prefer EGL on Linux, retaining GLX as a fallback.
@@ -71,8 +59,11 @@ impl AppStuff {
 
 		let (window, gl_config) = display_builder
 			.with_window_attributes(Some(window_attributes))
-			.build(event_loop, template, |configs| config_picker(configs, config.multisampling)
-				.unwrap_or_else(|| panic!("No suitable sRGB GL configuration for Multisampling={}", config.multisampling)))
+			.build(event_loop, template, |mut configs| {
+				// MSAA belongs to the offscreen scene pass. Presentation may scale.
+				configs.find(|c| c.srgb_capable() && c.num_samples() == 0)
+					.expect("No single-sampled sRGB GL configuration")
+			})
 			.expect("Failed to build window and GL config");
 
 		let window = window.expect("DisplayBuilder did not build a Window");
@@ -91,6 +82,7 @@ impl AppStuff {
 			gl_display.create_context(&gl_config, &context_attributes)
 		}.expect("Failed to create GL context");
 
+		let size = window.inner_size();
 		let attrs = SurfaceAttributesBuilder::<WindowSurface>::new().with_srgb(Some(true)).build(
 			raw_window_handle,
 			NonZeroU32::new(size.width.max(1)).unwrap(),
@@ -122,12 +114,11 @@ impl AppStuff {
 		});
 
 		// Now that GL is ready, create graphics and resources
-		let mut g = shade::gl::GlGraphics::new(shade::gl::GlConfig { srgb: true, ..Default::default() });
+		let mut g = shade::gl::GlGraphics::new();
 		let mut resx = chipgame::fx::Resources::load(fs, config, &mut g);
-		resx.backbuffer_viewport.maxs = [size.width as i32, size.height as i32].into();
-		resx.viewport = resx.backbuffer_viewport;
+		resx.resize(&mut g, size.width as i32, size.height as i32);
 
-		Box::new(AppStuff { size, window, surface, context, g, resx })
+		Box::new(AppStuff { window, surface, context, g, resx })
 	}
 
 	fn set_title(&self, state: &chipgame::play::PlayState) {
@@ -238,9 +229,8 @@ fn main() {
 					if let Some(app) = app.as_deref_mut() {
 						let width = NonZeroU32::new(new_size.width.max(1)).unwrap();
 						let height = NonZeroU32::new(new_size.height.max(1)).unwrap();
-						app.size = new_size;
 						app.surface.resize(&app.context, width, height);
-						app.resx.backbuffer_viewport.maxs = [app.size.width as i32, app.size.height as i32].into();
+						app.resx.resize(&mut app.g, width.get() as i32, height.get() as i32);
 					}
 				}
 				WindowEvent::CloseRequested => event_loop.exit(),
@@ -312,8 +302,7 @@ fn main() {
 						}
 
 						let time = time_base.elapsed().as_secs_f64();
-						app.resx.update_back(&mut app.g);
-						state.draw(&mut app.g, &mut app.resx, time);
+						state.draw(&mut app.g, &app.resx, time);
 						app.resx.present(&mut app.g, time);
 
 						state.metrics = app.g.get_draw_metrics(true);

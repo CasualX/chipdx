@@ -461,21 +461,25 @@ impl PlayState {
 	}
 
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, time: f64) {
-		render::drawbg(g, resx);
-
+		let menu_open = !self.menu.stack.is_empty();
 		if let Some(fx) = &mut self.fx {
-			fx.hud_enabled = self.menu.stack.is_empty();
+			fx.hud_enabled = !menu_open;
 			fx.environment_effects = self.options.environment_effects;
 			fx.draw(g, resx, time);
+			if !menu_open && !self.options.developer_mode && !self.options.speedrun_mode {
+				return;
+			}
 		}
 
-		g.begin(&shade::BeginArgs::Immediate {
+		g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
-			color: &[resx.backcolor()],
-			levels: None,
-			depth: Some(resx.backdepth()),
+			color: &[resx.color()],
+			..Default::default()
 		});
-		if self.fx.is_some() && !self.menu.stack.is_empty() {
+		if self.fx.is_none() {
+			render::draw_background(g, resx);
+		}
+		else if menu_open {
 			menu::darken(g, resx, 168);
 		}
 		self.menu.draw(g, resx, time);
