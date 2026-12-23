@@ -29,8 +29,8 @@ fn movement_phase(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity
 
 	let terrain = s.field.get_terrain(ent.pos);
 
-	// Clear movement after a delay
-	if s.time >= ent.step_time + IDLE_TIME {
+	// A blocked force floor keeps the player facing the obstacle.
+	if s.time >= ent.step_time + IDLE_TIME && !s.ps.is_force_sliding(terrain) {
 		if ent.face_dir.is_some() {
 			s.events.fire(GameEvent::EntityTurn { entity: ent.handle });
 		}
@@ -141,44 +141,48 @@ fn movement_phase(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity
 						}
 					};
 
-				// Consider this a forced move if the player did not step in the direction of the force terrain
 				if let Some(override_dir) = override_dir {
 					if try_move(s, phase, ent, override_dir) {
 						ent.flags &= !EF_TERRAIN_MOVE;
-					}
-					else {
-						try_move(s, phase, ent, force_dir);
-						bump(s, ent, override_dir);
-						ent.flags |= EF_TERRAIN_MOVE;
+						break 'end_move;
 					}
 				}
-				else {
-					try_move(s, phase, ent, force_dir);
-					ent.flags |= EF_TERRAIN_MOVE;
+
+				let moved = try_move(s, phase, ent, force_dir);
+				ent.flags |= EF_TERRAIN_MOVE;
+				if !moved {
+					if ent.face_dir != Some(force_dir) {
+						ent.face_dir = Some(force_dir);
+						s.events.fire(GameEvent::EntityTurn { entity: ent.handle });
+					}
+					s.events.fire(GameEvent::PlayerPush { entity: ent.handle });
+				}
+				if let Some(override_dir) = override_dir {
+					// Count the failed override, but keep facing the force if pinned.
+					bump(s, ent, moved.then_some(override_dir));
 				}
 
 				break 'end_move;
 			}
-			else {
-				ent.flags &= !EF_TERRAIN_MOVE;
-			}
+			ent.flags &= !EF_TERRAIN_MOVE;
 
 			// Handle player input
 			if let Some(step_dir) = input_dir {
 				if !try_move(s, phase, ent, step_dir) {
-					bump(s, ent, step_dir);
+					bump(s, ent, Some(step_dir));
 				}
 			}
 		}
 	}
 }
 
-fn bump(s: &mut GameState, ent: &mut Entity, dir: Compass) {
-	// ent.step_spd = ent.base_spd;
+fn bump(s: &mut GameState, ent: &mut Entity, dir: Option<Compass>) {
 	ent.step_time = s.time;
-	ent.face_dir = Some(dir);
+	if let Some(dir) = dir {
+		ent.face_dir = Some(dir);
+		s.events.fire(GameEvent::EntityTurn { entity: ent.handle });
+	}
 	s.ps.bonks += 1;
-	s.events.fire(GameEvent::EntityTurn { entity: ent.handle });
 	s.events.fire(GameEvent::PlayerBump { entity: ent.handle });
 	// Play sound only for the master player
 	if s.ps.master == ent.handle {

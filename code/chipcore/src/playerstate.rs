@@ -73,6 +73,12 @@ pub struct PlayerState {
 	pub dev_wtw: bool,
 }
 
+impl PlayerState {
+	pub fn is_force_sliding(&self, terrain: Terrain) -> bool {
+		!self.boots.has(Boots::SUCTION_BOOTS) && matches!(terrain, Terrain::ForceN | Terrain::ForceW | Terrain::ForceS | Terrain::ForceE | Terrain::ForceRandom)
+	}
+}
+
 pub(super) fn ps_init_player(s: &mut GameState) {
 	// Collect all player entities, first one is master
 	s.ps.ents.clear();

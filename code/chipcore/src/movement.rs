@@ -309,7 +309,8 @@ fn try_move_into(s: &mut GameState, phase: &mut MovementPhase, ent: &mut Entity,
 		};
 		s.ents.put(ent);
 		if solid {
-			if matches!(mover_kind, EntityKind::Player) && player_push {
+			// Blocked force moves emit PlayerPush after the player turns.
+			if matches!(mover_kind, EntityKind::Player) && player_push && !s.ps.is_force_sliding(from_terrain) {
 				s.events.fire(GameEvent::PlayerPush { entity: mover_entity });
 			}
 			// Order dependence: The first solid entity prevents later entities from being pushed off
