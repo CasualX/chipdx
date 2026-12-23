@@ -14,6 +14,8 @@ pub enum ZoomMode {
 #[derive(Clone, Debug)]
 #[serde(default)]
 pub struct OptionsDto {
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub last_levelset: Option<String>,
 	pub background_music: bool,
 	pub sound_effects: bool,
 	// The music shortcut mutes without changing the volume.
@@ -32,6 +34,7 @@ pub struct OptionsDto {
 impl Default for OptionsDto {
 	fn default() -> OptionsDto {
 		OptionsDto {
+			last_levelset: None,
 			background_music: true,
 			sound_effects: true,
 			music_volume: u8::MAX,

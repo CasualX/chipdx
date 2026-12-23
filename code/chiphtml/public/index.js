@@ -40,6 +40,7 @@ function readOptions() {
 	for (const [key, fallback] of Object.entries(DEFAULT_OPTIONS)) {
 		if (typeof saved[key] !== typeof fallback) saved[key] = fallback;
 	}
+	if (typeof saved.last_levelset !== "string") delete saved.last_levelset;
 	for (const key of ["music_volume", "sound_volume"]) {
 		if (!Number.isInteger(saved[key]) || saved[key] < 0 || saved[key] > 255) saved[key] = 255;
 	}
@@ -1055,7 +1056,8 @@ window.chipGame = function chipGame() {
 				let content = decoder.decode(bytes);
 				try {
 					if (path === OPTIONS_KEY) {
-						content = JSON.stringify({ ...JSON.parse(content), shell: readOptions().shell });
+						this.options = { ...JSON.parse(content), shell: readOptions().shell };
+						content = JSON.stringify(this.options);
 					}
 					localStorage.setItem(path, content);
 					return 0;

@@ -57,6 +57,23 @@ impl PlayState {
 		self.save_data.load(self.lvsets.current());
 	}
 
+	pub fn remember_levelset(&mut self, index: usize) {
+		let name = &self.lvsets.collection[index].name;
+		if self.options.last_levelset.as_ref() != Some(name) {
+			self.options.last_levelset = Some(name.clone());
+			self.save_options();
+		}
+	}
+
+	fn levelset_menu_index(&self) -> usize {
+		if self.lvsets.selected >= 0 {
+			return self.lvsets.selected as usize;
+		}
+		self.options.last_levelset.as_ref()
+			.and_then(|name| self.lvsets.collection.iter().position(|set| &set.name == name))
+			.unwrap_or(0)
+	}
+
 	pub fn launch(&mut self, g: &mut dyn shade::IGraphics) {
 		if self.lvsets.collection.is_empty() {
 			return;
@@ -75,10 +92,12 @@ impl PlayState {
 			}
 		}
 		self.menu.stack.push(menu::Menu::LevelSet(menu::LevelSetMenu::new(
-			i32::max(0, self.lvsets.selected) as usize,
+			self.levelset_menu_index(),
 			self.lvsets.collection.iter().map(|level_set| level_set.title.clone()).collect(),
 			splash,
 		)));
+		// The menu owns the cursor. No save is active until confirmation.
+		self.lvsets.selected = -1;
 	}
 
 	pub fn think(&mut self, input: &chipcore::Input) {
@@ -213,9 +232,11 @@ impl PlayState {
 				menu::MenuEvent::LoadLevelSet { index } => {
 					self.events.push(PlayEvent::SetTitle);
 					self.lvsets.selected = index as i32;
-					self.save_data.load(&self.lvsets.current());
-					self.save_data.save(&self.lvsets.current());
-					self.menu.open_main(self.save_data.current_level > 0, &self.lvsets.current().title);
+					self.remember_levelset(index);
+					let level_set = self.lvsets.current();
+					self.save_data.load(level_set);
+					self.save_data.save(level_set);
+					self.menu.open_main(self.save_data.current_level > 0, &level_set.title);
 					self.play_music();
 				}
 				menu::MenuEvent::NewGame => {
@@ -235,7 +256,6 @@ impl PlayState {
 						continue;
 					}
 					self.fx = None;
-					self.lvsets.selected = -1;
 					self.menu.close_all();
 					self.events.push(PlayEvent::Restart);
 					self.events.push(PlayEvent::SetTitle);
