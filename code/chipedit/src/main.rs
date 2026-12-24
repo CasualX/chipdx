@@ -163,7 +163,7 @@ fn load_level(
 	if let Some(fp) = file_path {
 		match fs::read_to_string(fp) {
 			Ok(contents) => {
-				*editor = editor::EditorState::new(&contents);
+				editor.open_level(&contents);
 				*saved_level = Some(editor.save_level());
 				if let Some(app) = app {
 					app.window.set_title(&format!("ChipEdit - {}", fp.display()));

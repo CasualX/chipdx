@@ -109,7 +109,7 @@ pub extern "C" fn loadEditorLevel(instance: *mut EditorInstance, level_ptr: *con
 		return -1;
 	}
 	let instance = unsafe { &mut *instance };
-	instance.editor = chipgame::editor::EditorState::new(json);
+	instance.editor.open_level(json);
 	return 0;
 }
 

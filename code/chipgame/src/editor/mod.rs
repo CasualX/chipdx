@@ -110,6 +110,15 @@ impl EditorState {
 	pub fn new(json: &str) -> EditorState {
 		EditorState::Edit(Box::new(EditorEditState::load_level(json)))
 	}
+	/// Start a fresh edit session in the current window.
+	pub fn open_level(&mut self, json: &str) {
+		let screen_size = match self {
+			EditorState::Edit(s) => s.screen_size,
+			EditorState::Play(s) => s.screen_size,
+		};
+		*self = Self::new(json);
+		self.set_screen_size(screen_size.x, screen_size.y);
+	}
 	pub fn reload_level(&mut self, json: &str) {
 		match self {
 			EditorState::Edit(s) => s.reload_level(json),
