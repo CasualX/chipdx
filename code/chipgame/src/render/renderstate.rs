@@ -37,6 +37,11 @@ pub struct RenderState {
 	pub field: RenderField,
 	pub effects: Vec<Effect>,
 	pub tiles: TileGfxFn,
+	pub resx: RenderResources,
+}
+
+#[derive(Default)]
+pub struct RenderResources {
 	pub shadow_map: Option<Box<dyn shade::Texture2D>>,
 	pub light_matrix: Mat4f,
 	environment: lighting::LightMap,
@@ -49,9 +54,7 @@ impl Default for RenderState {
 			field: RenderField::default(),
 			effects: Vec::new(),
 			tiles: crate::play::tile_gfx,
-			shadow_map: None,
-			light_matrix: Mat4f::default(),
-			environment: lighting::LightMap::default(),
+			resx: RenderResources::default(),
 		}
 	}
 }
@@ -63,16 +66,14 @@ impl Clone for RenderState {
 			field: self.field.clone(),
 			effects: self.effects.clone(),
 			tiles: self.tiles,
-			shadow_map: None,
-			light_matrix: self.light_matrix,
-			environment: lighting::LightMap::default(),
+			resx: RenderResources::default(),
 		}
 	}
 }
 
 impl RenderState {
 	pub fn shadow_map(&self) -> &dyn shade::Texture2D {
-		&**self.shadow_map.as_ref().expect("shadow map texture has not been created")
+		self.resx.shadow_map.as_deref().expect("shadow map texture has not been created")
 	}
 
 	pub fn clear(&mut self) {
@@ -81,14 +82,14 @@ impl RenderState {
 		self.field.height = 0;
 		self.field.terrain.clear();
 		self.effects.clear();
-		self.environment = lighting::LightMap::default();
+		self.resx.environment = lighting::LightMap::default();
 	}
 	pub fn update(&mut self, ctx: &UpdateCtx) {
 		self.objects.retain(|_, obj| obj.update(ctx));
 		self.effects.retain(|efx| ctx.time < efx.start + efx.duration());
 	}
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>, environment_effects: bool) {
-		self.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_effects);
+		self.resx.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_effects);
 		g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
 			color: &[resx.color()],
@@ -113,13 +114,13 @@ impl RenderState {
 		cv.uniform.transform = camera.view_proj;
 		cv.uniform.texture = resx.sprites_texture.as_ref();
 		cv.uniform.shadow_map = self.shadow_map();
-		cv.uniform.light_matrix = self.light_matrix;
+		cv.uniform.light_matrix = self.resx.light_matrix;
 		if !shadow {
 			if let Some((center, half_extent)) = vision_clip {
 				cv.uniform.vision_center = center;
 				cv.uniform.vision_half_extent = half_extent;
 			}
-			if let Some((texture, uv_scale)) = self.environment.sample() {
+			if let Some((texture, uv_scale)) = self.resx.environment.sample() {
 				cv.uniform.environment_map = texture;
 				cv.uniform.environment_uv_scale = uv_scale;
 			}

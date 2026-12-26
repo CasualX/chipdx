@@ -436,11 +436,11 @@ impl FxState {
 				..Default::default()
 			},
 		};
-		g.texture2d_ensure(&mut self.render.shadow_map, &info);
+		g.texture2d_ensure(&mut self.render.resx.shadow_map, &info);
 
 		let viewport = Bounds2!(0, 0, SIZE, SIZE);
 		let camera = self.shadow_camera(viewport, scene_camera);
-		self.render.light_matrix = camera.view_proj;
+		self.render.resx.light_matrix = camera.view_proj;
 
 		g.begin(&shade::BeginArgs {
 			viewport,
