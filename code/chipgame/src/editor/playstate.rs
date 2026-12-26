@@ -1,6 +1,7 @@
 use super::*;
 
 pub struct EditorPlayState {
+	pub frame_clock: crate::FrameClock,
 	pub level: String,
 	pub fx: Box<fx::FxState>,
 	pub input: Input,
@@ -37,7 +38,8 @@ impl EditorPlayState {
 		self.fx.think(&input, false);
 	}
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, time: f64) {
-		self.fx.draw(g, resx, time);
+		let dt = self.frame_clock.advance(time);
+		self.fx.draw(g, resx, dt);
 	}
 	pub fn save_replay(&mut self) {
 		let replay_dto: chipty::ReplayDto = self.fx.game.save_replay(self.fx.game_realtime);

@@ -10,6 +10,7 @@ pub fn load_options() -> chipty::OptionsDto {
 
 #[derive(Default)]
 pub struct PlayState {
+	frame_clock: FrameClock,
 	pub fx: Option<Box<fx::FxState>>,
 	pub warp: Option<Box<fx::FxState>>,
 	pub menu: menu::MenuState,
@@ -448,8 +449,11 @@ impl PlayState {
 						warp.warps_used += 1;
 						warp.game.ps.attempts = self.save_data.increase_level_attempts();
 
-						// Restore FX state
+						// Restore the animation clock while keeping the run timer going.
 						let mut warp = warp.clone();
+						if let Some(current) = &self.fx {
+							warp.game_elapsed = current.game_elapsed;
+						}
 						warp.resume();
 
 						// Step mode already waits for user input
@@ -481,11 +485,12 @@ impl PlayState {
 	}
 
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, time: f64) {
+		let dt = self.frame_clock.advance(time);
 		let menu_open = !self.menu.stack.is_empty();
 		if let Some(fx) = &mut self.fx {
 			fx.hud_enabled = !menu_open;
 			fx.environment_effects = self.options.environment_effects;
-			fx.draw(g, resx, time);
+			fx.draw(g, resx, dt);
 			if !menu_open && !self.options.developer_mode && !self.options.speedrun_mode {
 				return;
 			}
@@ -505,13 +510,13 @@ impl PlayState {
 		self.menu.draw(g, resx, time);
 
 		if self.options.developer_mode {
-			menu::draw_metrics(g, resx, &self.metrics, self.fx.as_ref().map(|fx| fx.dt));
+			menu::draw_metrics(g, resx, &self.metrics, self.fx.is_some().then_some(dt));
 		}
 
 		if let Some(fx) = &self.fx {
 			if !fx.is_preview && self.options.speedrun_mode {
-				let realtime = if fx.game_realtime > 0.0 { fx.game_realtime }
-				else { (time - fx.game_start_time) as f32 };
+				let realtime = if fx.game.is_game_over() { fx.game_realtime }
+				else { fx.game_elapsed as f32 };
 
 				let step_offset = if let Some(player) = fx.game.ents.get(fx.game.ps.master) {
 					player.step_time % player.base_spd

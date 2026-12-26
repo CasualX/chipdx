@@ -4,7 +4,6 @@ pub struct FxEditState {
 	pub edit: chipcore::EditState,
 	pub camera: fx::PlayCamera,
 	pub time: f64,
-	pub dt: f64,
 	pub random: fx::Random,
 	pub tiles: render::TileGfxFn,
 	pub environment_effects: bool,
@@ -16,7 +15,6 @@ impl FxEditState {
 			edit,
 			camera: fx::PlayCamera::default(),
 			time: 0.0,
-			dt: 0.0,
 			random: fx::Random::default(),
 			tiles,
 			environment_effects,
@@ -80,13 +78,12 @@ impl FxEditState {
 		self.edit.toggle_connection(conn);
 	}
 
-	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, time: f64) {
-		self.dt = time - self.time;
-		self.time = time;
+	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, dt: f64) {
+		self.time += dt;
 
 		self.camera.animate_blend();
-		self.camera.animate_position(self.time, self.dt, resx.viewport.size());
-		self.camera.shake.update(self.dt, &mut self.random);
+		self.camera.animate_position(self.time, dt, resx.viewport.size());
+		self.camera.shake.update(dt, &mut self.random);
 
 		let camera = self.camera.setup(resx.viewport.size());
 

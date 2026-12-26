@@ -5,6 +5,7 @@ const ZOOM_MIN: f32 = 64.0;
 const ZOOM_MAX: f32 = 1024.0;
 
 pub struct EditorEditState {
+	frame_clock: crate::FrameClock,
 	pub fx: Box<FxEditState>,
 	pub tool: Option<ToolState>,
 
@@ -29,6 +30,7 @@ impl EditorEditState {
 		let history = History::new(json.to_string());
 
 		EditorEditState {
+			frame_clock: Default::default(),
 			fx,
 			tool: None,
 			screen_size: Vec2::ZERO,
@@ -44,8 +46,10 @@ impl EditorEditState {
 
 		// Reload the level but keep the camera position
 		let old_cam = self.fx.camera.clone();
+		let time = self.fx.time;
 		self.fx = FxEditState::new(chipcore::EditState::from_level_dto(&level_dto), tiles::tile_gfx, self.fx.environment_effects);
 		self.fx.camera = old_cam;
+		self.fx.time = time;
 	}
 	pub fn save_level_dto(&self) -> chipty::LevelDto {
 		self.fx.edit.to_level_dto()
@@ -155,7 +159,8 @@ impl EditorEditState {
 			}
 		}
 
-		self.fx.draw(g, resx, time);
+		let dt = self.frame_clock.advance(time);
+		self.fx.draw(g, resx, dt);
 
 		let cam = self.fx.camera.setup(self.screen_size);
 

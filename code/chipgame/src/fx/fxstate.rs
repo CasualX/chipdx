@@ -12,8 +12,8 @@ pub struct BearTrapState {
 pub struct FxState {
 	pub game: chipcore::GameState,
 	pub camera: PlayCamera,
+	/// Local animation time in seconds.
 	pub time: f64,
-	pub dt: f64,
 	pub random: Random,
 	pub render: render::RenderState,
 	pub environment_effects: bool,
@@ -31,7 +31,9 @@ pub struct FxState {
 
 	pub level_number: i32,
 	pub next_level_load: f64,
-	pub game_start_time: f64,
+	/// Real seconds since the first game tick, including time spent on discarded attempts.
+	pub game_elapsed: f64,
+	/// Elapsed time captured at game over for the replay and results display.
 	pub game_realtime: f32,
 	pub pause_pressed: bool,
 	pub hud_enabled: bool,
@@ -253,25 +255,26 @@ impl FxState {
 			}
 		}
 	}
-	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, time: f64) {
-		let dt = time - self.time;
-		self.time = time;
-		self.dt = dt;
-		let ctx = render::UpdateCtx { time: self.time, dt: self.dt };
-
+	fn update_frame(&mut self, dt: f64, screen_size: Vec2i) {
+		self.time += dt;
 		if self.game.time != 0 {
+			self.game_elapsed += dt;
 			self.camera.animate_blend();
 		}
-		self.scout_camera(ctx.dt);
-		self.camera.animate_position(self.time, ctx.dt, resx.viewport.size());
-		self.camera.shake.update(ctx.dt, &mut self.random);
-		self.render.update(&ctx);
+		self.scout_camera(dt);
+		self.camera.animate_position(self.time, dt, screen_size);
+		self.camera.shake.update(dt, &mut self.random);
+		self.render.update(&render::UpdateCtx { time: self.time, dt });
+	}
 
+	/// Advance the scene by `dt` seconds and draw it.
+	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, dt: f64) {
+		self.update_frame(dt, resx.viewport.size());
 		let camera = self.camera.setup(resx.viewport.size());
 		self.draw_shadow_map(g, resx, &camera);
 		let vision_clip = self.camera.vision_clip();
 		let environment_effects = self.environment_effects;
-		self.render.draw(g, resx, &camera, time, vision_clip, environment_effects);
+		self.render.draw(g, resx, &camera, self.time, vision_clip, environment_effects);
 
 		if self.hud_enabled {
 			g.begin(&shade::BeginArgs {
@@ -279,7 +282,7 @@ impl FxState {
 				color: &[resx.color()],
 				..Default::default()
 			});
-			self.render_ui(g, resx, time);
+			self.render_ui(g, resx);
 			g.end();
 		}
 
@@ -335,10 +338,6 @@ impl FxState {
 	}
 
 	fn update_timer(&mut self) {
-		if self.game_start_time == 0.0 && self.game.time > 0 {
-			self.game_start_time = self.time;
-		}
-
 		if self.next_level_load != 0.0 && self.time > self.next_level_load {
 			self.next_level_load = 0.0;
 			let event = if self.game.game_over_reason() == Some(chipcore::GameOverReason::LevelComplete) {
@@ -591,4 +590,28 @@ pub fn draw_entity_order(fx: &FxState, g: &mut dyn shade::IGraphics, resx: &Reso
 	}
 
 	tbuf.draw(g);
+}
+
+#[test]
+fn test_warp_restores_effect_age() {
+	let mut clock = crate::FrameClock::default();
+	let size = Vec2(800, 600);
+	let mut fx = FxState::default();
+	fx.update_frame(clock.advance(100.0), size);
+	assert_eq!(fx.time, 0.0);
+	fx.update_frame(clock.advance(102.0), size);
+	assert_eq!(fx.game_elapsed, 0.0);
+
+	fx.game.time = 1;
+	handlers::effect(&mut fx, Vec2::ZERO, render::EffectType::Splash);
+	fx.update_frame(clock.advance(102.5), size);
+	let mut warp = fx.clone();
+	fx.update_frame(clock.advance(132.5), size);
+	assert!(fx.render.effects.is_empty());
+
+	warp.update_frame(clock.advance(132.75), size);
+	assert_eq!(warp.time, 2.75);
+	assert_eq!(warp.render.effects.len(), 1);
+	warp.update_frame(clock.advance(133.0), size);
+	assert!(warp.render.effects.is_empty());
 }

@@ -6,6 +6,23 @@ pub mod play;
 pub mod config;
 pub mod render;
 
+/// Tracks application delta time.
+#[derive(Default)]
+pub struct FrameClock {
+	time: f64,
+}
+
+impl FrameClock {
+	pub fn advance(&mut self, now: f64) -> f64 {
+		if self.time == 0.0 {
+			self.time = now;
+		}
+		let time = self.time;
+		self.time = now;
+		(now - time).max(0.0)
+	}
+}
+
 pub enum FileSystem {
 	Memory(paks::MemoryReader, paks::Key),
 	Paks(paks::FileReader, paks::Key),

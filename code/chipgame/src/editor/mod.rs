@@ -204,6 +204,7 @@ impl EditorState {
 				fx.camera.set_perspective(true);
 				fx.camera.load_state(edit_view, fx.time);
 				*self = EditorState::Play(Box::new(EditorPlayState {
+					frame_clock: Default::default(),
 					level,
 					fx,
 					input: Input::default(),
