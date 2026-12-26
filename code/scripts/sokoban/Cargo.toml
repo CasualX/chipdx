@@ -1,0 +1,13 @@
+[package]
+name = "sokoban"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+chipcore = { path = "../../chipcore" }
+chipty = { path = "../../chipty" }
+clap.workspace = true
+cvmath.workspace = true
+rayon.workspace = true
+serde_json.workspace = true
+urandom.workspace = true

@@ -22,6 +22,7 @@ members = [
 	"./code/scripts/publish",
 	"./code/scripts/replaycheck",
 	"./code/scripts/replayfix",
+	"./code/scripts/sokoban",
 ]
 
 [workspace.dependencies]
