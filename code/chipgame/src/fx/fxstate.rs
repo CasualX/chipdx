@@ -1,6 +1,7 @@
 use super::*;
 
 const SCOUT_INPUT_HOLD: f64 = 1.5 / chipcore::FPS as f64;
+const ASSIST_DISTANCE: i32 = 2;
 
 #[derive(Clone)]
 pub struct BearTrapState {
@@ -67,7 +68,7 @@ impl FxState {
 		fx.hud_enabled = true;
 		fx.darken = true;
 		fx.darken_time = -1.0;
-		fx.assist_dist = 2;
+		fx.assist_dist = ASSIST_DISTANCE;
 
 		// Parse the level data into the game state
 		fx.game.parse(level_dto, rng_seed);
@@ -195,7 +196,15 @@ impl FxState {
 		self.update_camera_master();
 		self.update_timer();
 		self.update_traps();
+		self.update_assist();
+	}
 
+	pub fn set_assist_mode(&mut self, enabled: bool) {
+		self.assist_dist = if enabled { ASSIST_DISTANCE } else { 0 };
+		self.update_assist();
+	}
+
+	fn update_assist(&mut self) {
 		let fade_invisible = FadeValues { near_alpha: 0.75, far_alpha: 0.0 };
 		let fade_visible = FadeValues { near_alpha: 0.75, far_alpha: 1.0 };
 

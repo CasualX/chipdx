@@ -126,6 +126,8 @@ pub struct PlayCamera {
 	/// Animate the camera offset towards this target.
 	offset_target: Vec3f,
 	zoom_mode: chipty::ZoomMode,
+	/// Fit needs the viewport size before a non-animated zoom can take effect.
+	snap_fit: bool,
 	vision_half_extent: f32,
 
 	/// Blend between orthographic and perspective projection.
@@ -145,6 +147,7 @@ impl Default for PlayCamera {
 			offset: WIDE_OFFSET,
 			offset_target: WIDE_OFFSET,
 			zoom_mode: chipty::ZoomMode::Wide,
+			snap_fit: false,
 			vision_half_extent: TILE_SIZE * WIDE_VISION_TILES,
 			blend: ProjectionMode::default(),
 			shake: CameraShake::default(),
@@ -277,9 +280,14 @@ impl PlayCamera {
 		self.blend.perspective = perspective;
 	}
 
+	pub fn snap_perspective(&mut self) {
+		self.blend.blend = if self.blend.perspective { 1.0 } else { 0.0 };
+	}
+
 	pub fn set_zoom_mode(&mut self, zoom_mode: chipty::ZoomMode, animate: bool, time: f64) {
 		let old_target = self.target();
 		self.zoom_mode = zoom_mode;
+		self.snap_fit = !animate && zoom_mode == chipty::ZoomMode::Fit;
 		self.offset_target = match zoom_mode {
 			chipty::ZoomMode::Wide => WIDE_OFFSET,
 			chipty::ZoomMode::Classic => CLASSIC_OFFSET,
@@ -337,6 +345,10 @@ impl PlayCamera {
 		if self.zoom_mode == chipty::ZoomMode::Fit {
 			let aspect_ratio = screen_size.x as f32 / screen_size.y as f32;
 			self.offset_target = self.fit_offset_target(aspect_ratio);
+			if self.snap_fit {
+				self.offset = self.offset_target;
+				self.snap_fit = false;
+			}
 		}
 
 		self.offset = self.offset.exp_decay(self.offset_target, 10.0, dt as f32);

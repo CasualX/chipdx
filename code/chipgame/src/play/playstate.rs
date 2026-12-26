@@ -105,8 +105,6 @@ impl PlayState {
 		let menu_active = self.menu.think(input);
 
 		if let Some(fx) = &mut self.fx {
-			fx.step_mode = self.options.step_mode;
-			fx.assist_dist = if self.options.assist_mode { 2 } else { 0 };
 			fx.think(input, menu_active);
 		}
 
@@ -159,8 +157,7 @@ impl PlayState {
 		let mut fx = fx::FxState::new(level_number, level, seed, tiles::tile_gfx);
 		fx.game.ps.attempts = attempts;
 		fx.replay_inputs = inputs;
-		fx.camera.set_perspective(self.options.perspective);
-		fx.camera.set_zoom_mode(self.options.zoom_mode, false, fx.time);
+		apply_fx_options(&mut fx, &self.options);
 		self.fx = Some(fx);
 		self.warp = None;
 
@@ -173,8 +170,7 @@ impl PlayState {
 		self.fx = if let Some(level) = self.lvsets.current().levels.get((level_number - 1) as usize) {
 			let mut fx = fx::FxState::new(level_number, level, chipcore::RngSeed::System, tiles::tile_gfx);
 			fx.is_preview = true;
-			fx.camera.set_perspective(self.options.perspective);
-			fx.camera.set_zoom_mode(self.options.zoom_mode, false, fx.time);
+			apply_fx_options(&mut fx, &self.options);
 			Some(fx)
 		}
 		else {
@@ -399,13 +395,21 @@ impl PlayState {
 					}
 				}
 				menu::MenuEvent::SetEnvironmentEffects { value } => {
-					self.options.environment_effects = value;
-					self.save_options();
+					if self.options.environment_effects != value {
+						self.options.environment_effects = value;
+						self.save_options();
+						if let Some(fx) = &mut self.fx {
+							fx.environment_effects = value;
+						}
+					}
 				}
 				menu::MenuEvent::SetAssistMode { value } => {
 					if self.options.assist_mode != value {
 						self.options.assist_mode = value;
 						self.save_options();
+						if let Some(fx) = &mut self.fx {
+							fx.set_assist_mode(value);
+						}
 					}
 				}
 				menu::MenuEvent::SetStepMode { value } => {
@@ -456,8 +460,13 @@ impl PlayState {
 						}
 						warp.resume();
 
+						// Resume restores the player controller. Apply the current view and
+						// refresh assist fades before the first frame at the warp point.
+						apply_fx_options(&mut warp, &self.options);
+						warp.camera.snap_perspective();
+
 						// Step mode already waits for user input
-						if !self.options.step_mode {
+						if !warp.step_mode {
 							warp.game.time_state = chipcore::TimeState::Waiting;
 						}
 
@@ -489,7 +498,6 @@ impl PlayState {
 		let menu_open = !self.menu.stack.is_empty();
 		if let Some(fx) = &mut self.fx {
 			fx.hud_enabled = !menu_open;
-			fx.environment_effects = self.options.environment_effects;
 			fx.draw(g, resx, dt);
 			if !menu_open && !self.options.developer_mode && !self.options.speedrun_mode {
 				return;
@@ -537,6 +545,14 @@ impl PlayState {
 		}
 		g.end();
 	}
+}
+
+fn apply_fx_options(fx: &mut fx::FxState, options: &chipty::OptionsDto) {
+	fx.step_mode = options.step_mode;
+	fx.set_assist_mode(options.assist_mode);
+	fx.environment_effects = options.environment_effects;
+	fx.camera.set_perspective(options.perspective);
+	fx.camera.set_zoom_mode(options.zoom_mode, false, fx.time);
 }
 
 fn play_fx_scout(this: &mut PlayState) {
