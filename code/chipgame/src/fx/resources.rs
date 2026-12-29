@@ -219,12 +219,12 @@ impl Resources {
 		let mut texture = self.color();
 		if let Some(crt) = &self.crt {
 			let target = crt.target.as_deref().unwrap();
-			g.begin(&shade::BeginArgs {
+			let mut pass = g.begin(&shade::BeginArgs {
 				viewport: self.output_viewport,
 				color: &[target],
 				..Default::default()
 			});
-			self.quad.draw(g, &*crt.shader, shade::BlendMode::Solid, &[
+			self.quad.draw(&mut pass, &*crt.shader, shade::BlendMode::Solid, &[
 				&shade::shaders::PostProcessCrtUniforms {
 					texture,
 					scanline_count: self.viewport.height() as f32 * 0.25,
@@ -233,7 +233,7 @@ impl Resources {
 					..Default::default()
 				}
 			]);
-			g.end();
+			pass.end();
 			texture = target;
 		}
 		g.present(texture, self.output_viewport);

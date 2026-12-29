@@ -87,18 +87,17 @@ impl FxEditState {
 
 		let camera = self.camera.setup(resx.viewport.size());
 
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
 			color: &[resx.color()],
 			depth: Some(resx.depth()),
 			samples: resx.multisampling,
 			..Default::default()
 		});
-		g.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
-		render::draw_background(g, resx);
-		self.draw_grid(g, resx, &camera);
-		self.draw_field(g, resx, &camera);
-		g.end();
+		pass.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
+		render::draw_background(&mut pass, resx);
+		self.draw_grid(&mut pass, resx, &camera);
+		self.draw_field(&mut pass, resx, &camera);
 	}
 
 	fn init_camera(&mut self) {
@@ -114,7 +113,7 @@ impl FxEditState {
 		self.camera.bounds.maxs = Vec2(self.edit.width as f32 * 32.0, self.edit.height as f32 * 32.0);
 	}
 
-	fn draw_grid(&self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, camera: &shade::d3::Camera) {
+	fn draw_grid(&self, g: &mut shade::RenderPass<'_>, resx: &fx::Resources, camera: &shade::d3::Camera) {
 		let mut cv = shade::im::DrawBuilder::<menu::UiVertex, menu::UiUniform>::new();
 		cv.blend_mode = shade::BlendMode::Alpha;
 		cv.shader = Some(resx.colorshader.as_ref());
@@ -148,7 +147,7 @@ impl FxEditState {
 		cv.draw(g);
 	}
 
-	fn draw_field(&self, g: &mut dyn shade::IGraphics, resx: &fx::Resources, camera: &shade::d3::Camera) {
+	fn draw_field(&self, g: &mut shade::RenderPass<'_>, resx: &fx::Resources, camera: &shade::d3::Camera) {
 		let mut cv = shade::im::DrawBuilder::<render::Vertex, render::Uniform>::new();
 		cv.depth_test = Some(shade::Compare::LessEqual);
 		cv.cull_mode = Some(shade::CullMode::CW);
@@ -215,7 +214,7 @@ impl FxEditState {
 	}
 }
 
-pub fn draw_entity_order(fx: &FxEditState, g: &mut dyn shade::IGraphics, resx: &fx::Resources, camera: &shade::d3::Camera) {
+pub fn draw_entity_order(fx: &FxEditState, g: &mut shade::RenderPass<'_>, resx: &fx::Resources, camera: &shade::d3::Camera) {
 	let mut tbuf = shade::d2::TextBuffer::new();
 	tbuf.shader = Some(&*resx.font.shader);
 	tbuf.blend_mode = shade::BlendMode::Alpha;

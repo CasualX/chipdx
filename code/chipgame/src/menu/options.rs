@@ -136,7 +136,7 @@ impl OptionsMenu {
 		}
 	}
 
-	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources) {
+	pub fn draw(&mut self, g: &mut shade::RenderPass<'_>, resx: &Resources) {
 		use shade::d2::TextAlign::*;
 		use layout::Unit::Abs;
 

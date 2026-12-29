@@ -90,7 +90,7 @@ impl RenderState {
 	}
 	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>, environment_effects: bool) {
 		self.resx.environment.render(g, resx, &self.field, &self.objects, time, vision_clip, environment_effects);
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
 			color: &[resx.color()],
 			depth: Some(resx.depth()),
@@ -98,14 +98,12 @@ impl RenderState {
 			..Default::default()
 		});
 
-		g.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
-		draw_background(g, resx);
-		self.draw_field(g, resx, camera, time, FieldPass::scene(environment_effects), vision_clip);
-		self.draw_effects(g, resx, camera, time, vision_clip);
-
-		g.end();
+		pass.clear(&shade::ClearArgs { depth: Some(1.0), ..Default::default() });
+		draw_background(&mut pass, resx);
+		self.draw_field(&mut pass, resx, camera, time, FieldPass::scene(environment_effects), vision_clip);
+		self.draw_effects(&mut pass, resx, camera, time, vision_clip);
 	}
-	pub(crate) fn draw_field(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, pass: FieldPass, vision_clip: Option<(Vec2f, f32)>) {
+	pub(crate) fn draw_field(&self, g: &mut shade::RenderPass<'_>, resx: &Resources, camera: &shade::d3::Camera, time: f64, pass: FieldPass, vision_clip: Option<(Vec2f, f32)>) {
 		let shadow = pass == FieldPass::Shadow;
 		let mut cv = shade::im::DrawBuilder::<render::Vertex, render::Uniform>::new();
 		cv.depth_test = Some(shade::Compare::LessEqual);
@@ -130,7 +128,7 @@ impl RenderState {
 		render::draw_objects(&mut cv, camera, self, resx);
 		cv.draw(g);
 	}
-	pub fn draw_effects(&self, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>) {
+	pub fn draw_effects(&self, g: &mut shade::RenderPass<'_>, resx: &Resources, camera: &shade::d3::Camera, time: f64, vision_clip: Option<(Vec2f, f32)>) {
 		// Each particle effect uses at most 14 quads. Leave room for atlas effects in the 16-bit batch.
 		for effects in self.effects.chunks(1000) {
 			let mut cv = shade::im::DrawBuilder::<Vertex, Uniform>::new();

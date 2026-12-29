@@ -286,13 +286,12 @@ impl FxState {
 		self.render.draw(g, resx, &camera, self.time, vision_clip, environment_effects);
 
 		if self.hud_enabled {
-			g.begin(&shade::BeginArgs {
+			let mut pass = g.begin(&shade::BeginArgs {
 				viewport: resx.viewport,
 				color: &[resx.color()],
 				..Default::default()
 			});
-			self.render_ui(g, resx);
-			g.end();
+			self.render_ui(&mut pass, resx);
 		}
 
 		if false {
@@ -450,18 +449,17 @@ impl FxState {
 		let camera = self.shadow_camera(viewport, scene_camera);
 		self.render.resx.light_matrix = camera.view_proj;
 
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport,
 			depth: Some(self.render.shadow_map()),
 			..Default::default()
 		});
-		g.clear(&shade::ClearArgs {
+		pass.clear(&shade::ClearArgs {
 			depth: Some(1.0),
 			..Default::default()
 		});
 		let vision_clip = self.camera.vision_clip();
-		self.render.draw_field(g, resx, &camera, self.time, render::FieldPass::Shadow, vision_clip);
-		g.end();
+		self.render.draw_field(&mut pass, resx, &camera, self.time, render::FieldPass::Shadow, vision_clip);
 	}
 
 	fn draw_shadow_map_debug(&self, g: &mut dyn shade::IGraphics, resx: &Resources) {
@@ -476,7 +474,7 @@ impl FxState {
 			bottom_right: shade::d2::TexturedTemplate { uv: Vec2(1.0, 0.0), color },
 		};
 
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
 			color: &[resx.color()],
 			..Default::default()
@@ -487,8 +485,7 @@ impl FxState {
 		cv.uniform.transform = Transform2f::ortho(resx.viewport.cast());
 		cv.uniform.texture = self.render.shadow_map();
 		cv.sprite_rect(&sprite, &rect);
-		cv.draw(g);
-		g.end();
+		cv.draw(&mut pass);
 	}
 
 	fn shadow_camera(&self, shadow_viewport: Bounds2i, scene_camera: &shade::d3::Camera) -> shade::d3::Camera {
@@ -578,7 +575,7 @@ fn fade_to(obj: &mut render::Object, target_alpha: f32, fade_spd: f32) {
 	obj.anim.anims.push(render::AnimState::FadeTo(render::FadeTo { target_alpha, fade_spd }));
 }
 
-pub fn draw_entity_order(fx: &FxState, g: &mut dyn shade::IGraphics, resx: &Resources, camera: &shade::d3::Camera) {
+pub fn draw_entity_order(fx: &FxState, g: &mut shade::RenderPass<'_>, resx: &Resources, camera: &shade::d3::Camera) {
 	let mut tbuf = shade::d2::TextBuffer::new();
 	tbuf.shader = Some(&*resx.font.shader);
 	tbuf.blend_mode = shade::BlendMode::Alpha;

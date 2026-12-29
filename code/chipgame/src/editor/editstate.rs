@@ -164,7 +164,7 @@ impl EditorEditState {
 
 		let cam = self.fx.camera.setup(self.screen_size);
 
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
 			color: &[resx.color()],
 			depth: Some(resx.depth()),
@@ -205,11 +205,11 @@ impl EditorEditState {
 				}
 				_ => (),
 			}
-			g.clear(&shade::ClearArgs {
+			pass.clear(&shade::ClearArgs {
 				depth: Some(1.0),
 				..Default::default()
 			});
-			cv.draw(g);
+			cv.draw(&mut pass);
 		}
 
 		{
@@ -250,11 +250,11 @@ impl EditorEditState {
 				}
 				cv.draw_line_rect(&pen, &Bounds2::new(pos - Vec2::dup(4.0), pos + Vec2::dup(4.0)));
 			}
-			cv.draw(g);
+			cv.draw(&mut pass);
 		}
 
 		if let Some(ToolState::EntOrder(_state)) = &self.tool {
-			fxeditstate::draw_entity_order(&self.fx, g, resx, &cam);
+			fxeditstate::draw_entity_order(&self.fx, &mut pass, resx, &cam);
 		}
 
 		if let Some(tool_state) = &self.tool {
@@ -266,10 +266,8 @@ impl EditorEditState {
 				"Cursor: ("{self.cursor_pos.x}", "{self.cursor_pos.y}")\n"
 			);
 
-			menu::draw_overlay(g, resx, shade::d2::TextAlign::BottomRight, &text);
+			menu::draw_overlay(&mut pass, resx, shade::d2::TextAlign::BottomRight, &text);
 		}
-
-		g.end();
 	}
 
 	fn push_history(&mut self) {

@@ -99,7 +99,7 @@ impl GoToLevel {
 			events.push(MenuEvent::CloseMenu);
 		}
 	}
-	pub fn draw(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources) {
+	pub fn draw(&mut self, g: &mut shade::RenderPass<'_>, resx: &Resources) {
 		let mut buf = shade::d2::TextBuffer::new();
 		buf.blend_mode = shade::BlendMode::Alpha;
 		buf.shader = Some(&*resx.font.shader);

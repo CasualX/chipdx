@@ -101,12 +101,12 @@ impl LightMap {
 		};
 		g.texture2d_ensure(&mut self.texture, &info);
 		let texture = self.texture.as_deref().unwrap();
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: Bounds2::vec(size),
 			color: &[texture],
 			..Default::default()
 		});
-		g.clear(&shade::ClearArgs { color: Some(Vec4f::ZERO), ..Default::default() });
+		pass.clear(&shade::ClearArgs { color: Some(Vec4f::ZERO), ..Default::default() });
 		for lights in self.lights.chunks(u16::MAX as usize / 4) {
 			let mut cv = shade::im::DrawBuilder::<Vertex, Uniform>::new();
 			cv.shader = Some(resx.shader_environment.as_ref());
@@ -119,9 +119,9 @@ impl LightMap {
 					quad.add_vertex(Vertex { pos: (light.pos + uv * light.radius).vec3(0.0), uv, color: light.color });
 				}
 			}
-			cv.draw(g);
+			cv.draw(&mut pass);
 		}
-		g.end();
+		pass.end();
 		self.rendered_lights.clone_from(&self.lights);
 	}
 

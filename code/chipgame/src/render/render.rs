@@ -460,7 +460,7 @@ impl FieldPass {
 }
 
 pub(crate) fn draw_terrain(
-	g: &mut dyn shade::IGraphics,
+	g: &mut shade::RenderPass<'_>,
 	cv: &mut shade::im::DrawBuilder<Vertex, Uniform>,
 	camera: &shade::d3::Camera,
 	resx: &Resources,
@@ -553,7 +553,7 @@ pub(crate) fn draw_terrain(
 }
 
 // DrawBuilder uses 16-bit indices. Leave room for overlays and objects in the last batch.
-fn flush_if_needed(g: &mut dyn shade::IGraphics, cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, vertices: &mut usize) {
+fn flush_if_needed(g: &mut shade::RenderPass<'_>, cv: &mut shade::im::DrawBuilder<Vertex, Uniform>, vertices: &mut usize) {
 	if *vertices < 32768 {
 		return;
 	}

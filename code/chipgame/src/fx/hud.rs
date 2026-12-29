@@ -3,7 +3,7 @@ use super::*;
 use crate::menu::{UiUniform, UiVertex};
 
 impl FxState {
-	pub(super) fn render_ui(&mut self, g: &mut dyn shade::IGraphics, resx: &Resources) {
+	pub(super) fn render_ui(&mut self, g: &mut shade::RenderPass<'_>, resx: &Resources) {
 		let darken_time = f32::min(1.0, (self.time - self.darken_time) as f32 / 0.2);
 		let alpha = if self.darken { darken_time } else { 1.0 - darken_time };
 		if alpha > 0.0 {

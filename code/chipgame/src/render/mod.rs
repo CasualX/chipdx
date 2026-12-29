@@ -30,7 +30,7 @@ pub struct TileGfx {
 
 pub type TileGfxFn = fn(chipty::Terrain) -> TileGfx;
 
-pub(crate) fn draw_background(g: &mut dyn shade::IGraphics, resx: &Resources) {
+pub(crate) fn draw_background(g: &mut shade::RenderPass<'_>, resx: &Resources) {
 	let mut cv = shade::im::DrawBuilder::<render::Vertex, render::Uniform>::new();
 	cv.depth_test = None;
 	cv.cull_mode = None;

@@ -504,21 +504,21 @@ impl PlayState {
 			}
 		}
 
-		g.begin(&shade::BeginArgs {
+		let mut pass = g.begin(&shade::BeginArgs {
 			viewport: resx.viewport,
 			color: &[resx.color()],
 			..Default::default()
 		});
 		if self.fx.is_none() {
-			render::draw_background(g, resx);
+			render::draw_background(&mut pass, resx);
 		}
 		else if menu_open {
-			menu::darken(g, resx, 168);
+			menu::darken(&mut pass, resx, 168);
 		}
-		self.menu.draw(g, resx, time);
+		self.menu.draw(&mut pass, resx, time);
 
 		if self.options.developer_mode {
-			menu::draw_metrics(g, resx, &self.metrics, self.fx.is_some().then_some(dt));
+			menu::draw_metrics(&mut pass, resx, &self.metrics, self.fx.is_some().then_some(dt));
 		}
 
 		if let Some(fx) = &self.fx {
@@ -540,10 +540,9 @@ impl PlayState {
 					step_offset,
 					steps: fx.game.ps.steps,
 					bonks: fx.game.ps.bonks,
-				}.draw(g, resx);
+				}.draw(&mut pass, resx);
 			}
 		}
-		g.end();
 	}
 }
 
