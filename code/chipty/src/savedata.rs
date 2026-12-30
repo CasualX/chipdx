@@ -16,6 +16,10 @@ pub enum LevelProgress {
 pub struct SaveFileDto {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub current_level: Option<String>,
+	#[serde(default)]
+	pub total_chips_collected: u64,
+	#[serde(default)]
+	pub total_deaths: u64,
 	pub unlocked_levels: BTreeSet<String>,
 	#[serde(default)]
 	pub completed_levels: BTreeSet<String>,

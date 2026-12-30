@@ -23,6 +23,12 @@ pub struct PlayState {
 	pub auto_play_embedded_replay: bool,
 }
 
+impl Drop for PlayState {
+	fn drop(&mut self) {
+		self.flush_save();
+	}
+}
+
 impl cvar::IVisit for PlayState {
 	fn visit(&mut self, f: &mut dyn FnMut(&mut dyn cvar::INode)) {
 		if let Some(fx) = &mut self.fx {
@@ -33,11 +39,20 @@ impl cvar::IVisit for PlayState {
 
 impl PlayState {
 	pub fn new(config: &crate::config::Config) -> PlayState {
-		PlayState {
-			options: load_options(),
-			auto_play_embedded_replay: config.auto_play_embedded_replay,
-			..Default::default()
+		let mut play = PlayState::default();
+		play.options = load_options();
+		play.auto_play_embedded_replay = config.auto_play_embedded_replay;
+		play
+	}
+
+	fn flush_save(&mut self) {
+		if !self.save_data.dirty {
+			return;
 		}
+		let Some(set) = self.lvsets.collection.get(self.lvsets.selected as usize) else {
+			return;
+		};
+		self.save_data.save(set);
 	}
 
 	fn save_options(&self) {
@@ -48,6 +63,7 @@ impl PlayState {
 	}
 
 	pub fn load_single_level(&mut self, level_set: LevelSet) {
+		self.flush_save();
 		self.single_level_session = true;
 		self.fx = None;
 		self.warp = None;
@@ -76,6 +92,7 @@ impl PlayState {
 	}
 
 	pub fn launch(&mut self, g: &mut dyn shade::IGraphics) {
+		self.flush_save();
 		if self.lvsets.collection.is_empty() {
 			return;
 		}
@@ -105,7 +122,12 @@ impl PlayState {
 		let menu_active = self.menu.think(input);
 
 		if let Some(fx) = &mut self.fx {
+			// Warps replace the game state in sync(), outside this tick.
+			let before = fx.game.ps.chips;
 			fx.think(input, menu_active);
+			if !fx.is_preview && fx.replay_inputs.is_none() && fx.game.ps.chips > before {
+				self.save_data.chips_collected(fx.game.ps.chips - before);
+			}
 		}
 
 		self.sync();
@@ -227,6 +249,7 @@ impl PlayState {
 			// eprintln!("MenuEvent: {:?}", evt);
 			match evt {
 				menu::MenuEvent::LoadLevelSet { index } => {
+					self.flush_save();
 					self.events.push(PlayEvent::SetTitle);
 					self.lvsets.selected = index as i32;
 					self.remember_levelset(index);
@@ -243,6 +266,7 @@ impl PlayState {
 					if self.single_level_session {
 						continue;
 					}
+					self.flush_save();
 					self.fx = None;
 					self.events.push(PlayEvent::SetTitle);
 					self.menu.open_main(self.save_data.current_level > 0, &self.lvsets.current().title);
@@ -629,6 +653,11 @@ fn play_fx_game_over(this: &mut PlayState) {
 	let Some(fx) = &this.fx else {
 		return
 	};
+
+	if !fx.is_preview && fx.replay_inputs.is_none() {
+		this.save_data.record_death();
+		this.save_data.save(this.lvsets.current());
+	}
 
 	let menu = menu::GameOverMenu {
 		selected: 0,

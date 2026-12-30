@@ -19,7 +19,13 @@ pub struct HighScores {
 
 #[derive(Default)]
 pub struct SaveData {
+	/// Whether the save data needs to be flushed to disk.
+	pub dirty: bool,
 	pub current_level: i32,
+	/// All live chip pickups in this levelset, including discarded attempts.
+	pub total_chips_collected: u64,
+	/// Attempts that ended in a game over across this levelset.
+	pub total_deaths: u64,
 	pub unlocked_levels: Vec<bool>,
 	pub completed_levels: Vec<bool>,
 	pub high_scores: HighScores,
@@ -75,6 +81,15 @@ impl SaveData {
 		*attempts_entry
 	}
 
+	pub fn record_death(&mut self) {
+		self.total_deaths = self.total_deaths.saturating_add(1);
+	}
+
+	pub fn chips_collected(&mut self, amount: i32) {
+		self.total_chips_collected = self.total_chips_collected.saturating_add(amount as u64);
+		self.dirty = true;
+	}
+
 	pub fn get_level_progress(&self, level_number: i32) -> Option<chipty::LevelProgress> {
 		let level_index = (level_number - 1) as usize;
 		if self.completed_levels.get(level_index).copied().unwrap_or(false) {
@@ -102,13 +117,20 @@ impl SaveData {
 		self.high_scores.attempts.get(level_index).copied().unwrap_or(0)
 	}
 
-	pub fn save(&self, level_set: &LevelSet) {
+	pub fn save(&mut self, level_set: &LevelSet) {
 		if self.ephemeral {
 			return;
 		}
 
 		let file_name = get_levelset_state_filename(level_set);
+		let content = serde_json::to_string_pretty(&self.to_save_file(level_set)).unwrap();
+		match write_file(&path::Path::new(&file_name), &content) {
+			Ok(_) => self.dirty = false,
+			Err(e) => eprintln!("Error saving {}: {}", file_name, e),
+		}
+	}
 
+	fn to_save_file(&self, level_set: &LevelSet) -> SaveFileDto {
 		let level_name = level_set.levels.get((self.current_level - 1) as usize).map(|level| level.name.clone());
 		let unlocked_levels = (0..level_set.levels.len()).filter_map(|level_index| {
 			if !self.unlocked_levels[level_index] {
@@ -123,8 +145,10 @@ impl SaveData {
 			Some(level_set.levels[level_index].name.clone())
 		});
 
-		let save_data = SaveFileDto {
+		SaveFileDto {
 			current_level: level_name,
+			total_chips_collected: self.total_chips_collected,
+			total_deaths: self.total_deaths,
 			unlocked_levels: unlocked_levels.collect(),
 			completed_levels: completed_levels.collect(),
 			high_scores: HighScoresDto {
@@ -132,12 +156,6 @@ impl SaveData {
 				steps: self.high_scores.steps.iter().enumerate().filter(|(_, &v)| v >= 0).map(|(i, &v)| (level_set.levels[i].name.clone(), v)).collect(),
 				attempts: self.high_scores.attempts.iter().enumerate().filter(|(_, &v)| v > 0).map(|(i, &v)| (level_set.levels[i].name.clone(), v)).collect(),
 			},
-		};
-
-		let content = serde_json::to_string_pretty(&save_data).unwrap();
-		match write_file(&path::Path::new(&file_name), &content) {
-			Ok(_) => {}
-			Err(e) => eprintln!("Error saving {}: {}", file_name, e),
 		}
 	}
 
@@ -149,6 +167,9 @@ impl SaveData {
 fn fresh(level_set: &LevelSet, ephemeral: bool) -> SaveData {
 	let mut this = SaveData {
 		current_level: 0,
+		total_chips_collected: 0,
+		dirty: false,
+		total_deaths: 0,
 		unlocked_levels: vec![false; level_set.levels.len()],
 		completed_levels: vec![false; level_set.levels.len()],
 		high_scores: HighScores {
@@ -189,6 +210,8 @@ fn load(level_set: &LevelSet, ephemeral: bool) -> SaveData {
 
 fn from_save_file(level_set: &LevelSet, dto: &SaveFileDto) -> SaveData {
 	let mut this = fresh(level_set, false);
+	this.total_chips_collected = dto.total_chips_collected;
+	this.total_deaths = dto.total_deaths;
 
 	if let Some(current_level) = &dto.current_level {
 		if let Some(level_number) = level_set.get_level_number(current_level) {
