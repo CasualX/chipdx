@@ -12,7 +12,6 @@ members = [
 	"./code/chipundat",
 	"./code/chipwasm",
 	"./code/scripts/copyrecords",
-	"./code/scripts/fixcclp3",
 	"./code/scripts/fixlevel",
 	"./code/scripts/levelencode",
 	"./code/scripts/levelquery",
@@ -43,7 +42,6 @@ dataview = "1.0"
 
 flate2 = "1.0"
 basenc = "0.2"
-png = "0.17"
 
 shade = { git = "https://github.com/CasualX/shade", features = ["gl", "webgl", "msdfgen", "png", "gif"] }
 

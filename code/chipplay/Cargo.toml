@@ -13,8 +13,6 @@ serde_json.workspace = true
 ini_core.workspace = true
 paks.workspace = true
 
-clap.workspace = true
-
 shade.workspace = true
 
 glutin = "0.32"
