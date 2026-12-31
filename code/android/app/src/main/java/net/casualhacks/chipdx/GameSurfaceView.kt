@@ -12,7 +12,7 @@ class GameSurfaceView(
 ) : GLSurfaceView(context) {
 	init {
 		setEGLContextClientVersion(3)
-		preserveEGLContextOnPause = false
+		preserveEGLContextOnPause = true
 		setRenderer(GameRenderer())
 		renderMode = RENDERMODE_CONTINUOUSLY
 	}
